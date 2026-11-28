@@ -4,6 +4,7 @@ GPT가 Function Calling으로 호출하는 함수들과 JSON Schema 명세
 """
 import json
 import math
+import numbers
 import numpy as np
 import pandas as pd
 import joblib
@@ -32,11 +33,12 @@ def _check_range(values):
     """values: {항목명: 값}. bool/NaN/비숫자 및 범위 밖 항목이 있으면 오류 문장, 없으면 None을 돌려준다."""
     errors = []
     for name, value in values.items():
-        if isinstance(value, bool) or not isinstance(value, (int, float)) or not math.isfinite(value):
+        if isinstance(value, (bool, np.bool_)) or not isinstance(value, numbers.Real) or not math.isfinite(float(value)):
             errors.append(f'{name} 값({value!r})이 유효한 숫자가 아닙니다.')
             continue
+        num_val = float(value)
         low, high = VALID_RANGE[name]
-        if not low <= value <= high:
+        if not low <= num_val <= high:
             errors.append(f'{name} {value}은(는) 허용 범위({low}~{high}) 밖입니다.')
     return ' '.join(errors) if errors else None
 

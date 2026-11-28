@@ -14,6 +14,8 @@ from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import patch
 
+import numpy as np
+
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
 os.chdir(PROJECT_ROOT)
 if str(PROJECT_ROOT) not in sys.path:
@@ -43,11 +45,12 @@ def run_tests() -> None:
     assert not a_ok["is_anomaly"] and a_bad["is_anomaly"] and len(a_bad["out_of_range"]) >= 2
     print(f"[PASS 02] detect_anomaly 정상({a_ok['anomaly_score']}) vs 이상({a_bad['anomaly_score']}) 통과")
 
-    # 3. 보안 입력 검증: 범위 초과, bool(True/False), NaN, inf, 문자열, 미지원 작물 차단
+    # 3. 보안 입력 검증: 범위 초과, bool(True/False/np.bool_), NaN, inf, 문자열, 미지원 작물 차단 + numpy 스칼라 정상 허용
     bad_cases = [
         tools.predict_inside_temp("방울토마토", -999.0, 0.0, 1.0),
         tools.predict_inside_temp("방울토마토", True, 0.0, 1.0),
         tools.predict_inside_temp("방울토마토", False, 0.0, 1.0),
+        tools.predict_inside_temp("방울토마토", np.bool_(True), 0.0, 1.0),
         tools.predict_inside_temp("방울토마토", float("nan"), 0.0, 1.0),
         tools.predict_inside_temp("방울토마토", float("inf"), 0.0, 1.0),
         tools.predict_inside_temp("방울토마토", "20", 0.0, 1.0),
@@ -56,7 +59,9 @@ def run_tests() -> None:
         tools.detect_anomaly("방울토마토", 20.0, float("nan"), 450.0),
     ]
     assert all("error" in x for x in bad_cases), f"차단 실패 케이스 존재: {bad_cases}"
-    print(f"[PASS 03] 보안 입력 검증 통과 (비정상 입력 {len(bad_cases)}건 모두 실행 전 차단)")
+    np_ok = tools.predict_inside_temp("방울토마토", np.int64(5), np.float32(300.0), np.float64(1.5))
+    assert "predicted_inside_temp" in np_ok, f"numpy 스칼라 오차단: {np_ok}"
+    print(f"[PASS 03] 보안 입력 검증 통과 (비정상 입력 {len(bad_cases)}건 차단 + numpy 스칼라 정상 허용)")
 
     # 4. OpenAI JSON Schema strict: True + additionalProperties: False 규칙
     assert len(tools.TOOL_SCHEMAS) == 2
@@ -75,12 +80,12 @@ def run_tests() -> None:
     assert "error" in bad_json and "error" in bad_name
     print("[PASS 05] run_tool 정상 실행 및 잘못된 JSON/미등록 툴 예외 방어 통과")
 
-    # 6. docs/ 재배 매뉴얼 + 2026 청년농업인 시행지침 PDF 자동 수집 확인
+    # 6. docs/ 농촌진흥청 공식 재배 매뉴얼 원본 PDF 2종 + 정책 PDF 자동 수집 확인
     manuals = build_vector_store.collect_manual_files()
     names = [p.name for p in manuals]
-    assert "tomato_guide.md" in names and "cucumber_guide.md" in names
-    assert "2026_청년농업인_영농정착지원사업_시행지침.pdf" in names
-    print(f"[PASS 06] docs/ file_search 대상 문서 {len(names)}종 수집 통과 -> {names}")
+    assert "농업기술길잡이106_토마토.pdf" in names and "농업기술길잡이107_오이.pdf" in names
+    assert all(p.suffix.lower() == ".pdf" and p.read_bytes()[:4] == b"%PDF" for p in manuals)
+    print(f"[PASS 06] docs/ file_search 공식 원본 PDF {len(names)}종 수집 및 헤더(%PDF) 검증 통과 -> {names}")
 
     # 7. agent.run_agent API 키 미설정 시 안전 폴백 & app.py 반환 키 호환
     with patch.object(agent, "_get_runtime_env", return_value=("", "gpt-4o-mini", "")):
