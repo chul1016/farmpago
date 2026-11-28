@@ -1,0 +1,55 @@
+{
+  "features": [
+    "외부온도",
+    "일사량_외부",
+    "풍속_외부"
+  ],
+  "rows": 175237,
+  "farms": 36,
+  "test_farms": 9,
+  "results": {
+    "선형회귀": {
+      "random_split": {
+        "r2": 0.756,
+        "mae": 2.42,
+        "seconds": 0.1
+      },
+      "farm_split": {
+        "r2": 0.719,
+        "mae": 2.28,
+        "seconds": 0.0
+      },
+      "farm_cv5_r2_mean": 0.732,
+      "farm_cv5_r2_std": 0.051
+    },
+    "KNN": {
+      "random_split": {
+        "r2": 0.839,
+        "mae": 1.85,
+        "seconds": 0.7
+      },
+      "farm_split": {
+        "r2": 0.763,
+        "mae": 1.96,
+        "seconds": 0.6
+      },
+      "farm_cv5_r2_mean": 0.776,
+      "farm_cv5_r2_std": 0.041
+    },
+    "랜덤포레스트": {
+      "random_split": {
+        "r2": 0.86,
+        "mae": 1.7,
+        "seconds": 2.6
+      },
+      "farm_split": {
+        "r2": 0.766,
+        "mae": 1.9,
+        "seconds": 2.1
+      },
+      "farm_cv5_r2_mean": 0.79,
+      "farm_cv5_r2_std": 0.041
+    }
+  },
+  "best_model": "랜덤포레스트"
+}
