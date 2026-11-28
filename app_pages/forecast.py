@@ -1,0 +1,123 @@
+"""온실 예보 페이지: 내일 날씨 입력(직접 / AI 자동) → 분석 → 리포트"""
+import json
+import streamlit as st
+
+from tools import CROPS
+from ui_common import (HAS_KEY, SKY_SOLAR, page_header, desc, step_bar, build_report, render_report, make_persona)
+
+page_header('Forecast', '온실 예보',
+            '내일 날씨를 넣으면 새벽과 한낮의 온실 내부 온도, 위험 등급, 대응 방법을 알려 드립니다.')
+
+if 'step' not in st.session_state:
+    st.session_state.step = 1
+    st.session_state.report = None
+    st.session_state.mode = None
+
+step_bar(st.session_state.step)
+
+if st.session_state.step == 1:
+    # 입력 카드 하나로 통합: 위쪽 선택으로 '직접 입력 / AI 자동 예보'를 고름 (기능·분석 로직은 기존과 동일)
+    form_col, info_col = st.columns([1.35, 1], gap='large')
+    with form_col:
+        with st.container(border=True):
+            mode = st.segmented_control('입력 방식', ['직접 입력', 'AI 자동 예보'], default='직접 입력',
+                                        key='input_mode', width='stretch')
+            if mode != 'AI 자동 예보':
+                desc('일기예보를 보고 내일 날씨를 직접 입력합니다.')
+                crop = st.selectbox('작물', CROPS, key='m_crop')
+                t_min, t_max = st.slider('내일 기온 범위(℃)', -20, 40, (-3, 8))
+                sky = st.radio('한낮 하늘 상태', list(SKY_SOLAR), horizontal=True)
+                solar = st.slider('한낮 일사량(W/㎡)', 0, 1000, SKY_SOLAR[sky],
+                                  help='하늘 상태를 고르면 기본값이 정해져요. 직접 조정해도 됩니다.')
+                wind = st.slider('풍속(m/s)', 0.0, 10.0, 1.0, 0.5)
+                use_env = st.checkbox('현재 온실 습도·CO2도 진단하기')
+                hum = co2 = None
+                if use_env:
+                    hum = st.slider('현재 내부 습도(%)', 0, 100, 80)
+                    co2 = st.slider('현재 내부 CO2(ppm)', 200, 1500, 500)
+                if st.button('분석하기', type='primary', width='stretch', key='manual_go'):
+                    st.session_state.step = 2
+                    st.session_state.mode = 'manual'
+                    st.session_state.params = dict(crop=crop, t_min=t_min, t_max=t_max, solar_day=solar,
+                                                   wind=wind, humidity=hum, co2=co2)
+                    st.rerun()
+            else:
+                desc('지역만 입력하면 AI가 웹에서 내일 예보를 찾아 자동으로 분석합니다.')
+                region = st.text_input('지역', '평택')
+                crop_ai = st.selectbox('작물', CROPS, key='a_crop')
+                if not HAS_KEY:
+                    st.caption('.env에 OPENAI_API_KEY를 넣으면 사용할 수 있어요.')
+                if st.button('AI에게 맡기기', type='primary', width='stretch',
+                             disabled=not HAS_KEY, key='ai_go'):
+                    st.session_state.step = 2
+                    st.session_state.mode = 'ai'
+                    st.session_state.params = dict(region=region, crop=crop_ai)
+                    st.rerun()
+    with info_col:
+        st.markdown('##### 이렇게 분석합니다')
+        st.markdown('- **새벽**: 최저기온, 일사량 0으로 내부 최저 온도 예측\n'
+                    '- **한낮**: 최고기온과 하늘 상태별 일사량으로 내부 최고 온도 예측\n'
+                    '- **등급**: 새벽은 실제 농가의 밤 기록, 한낮은 전체 기록과 비교\n'
+                    '- **진단**: 습도·CO2를 넣으면 평소 패턴에서 벗어났는지 확인')
+        st.caption('경기도 스마트팜 실측 데이터로 학습한 랜덤포레스트 모델을 사용합니다. '
+                   '난방·보온 설정에 따라 실제 값은 달라질 수 있어요.')
+
+elif st.session_state.step == 2:
+    p = st.session_state.params
+    with st.spinner('AI가 온실 환경을 정밀 분석하고 있어요...'):
+        if st.session_state.mode == 'manual':
+            st.session_state.report = build_report(**p)
+            st.session_state.agent_out = None
+        else:
+            from agent import run_agent
+            try:
+                out = run_agent(f"{p['region']}에서 {p['crop']}를 키우고 있어. 내일 날씨 예보를 찾아서 "
+                                f"새벽과 한낮의 온실 내부 온도를 예측하고 관리 방법을 알려줘.")
+            except Exception as e:  # API 키 오류, 네트워크 오류 등
+                st.error(f'AI 호출 중 오류가 발생했어요: {e}')
+                st.session_state.step = 1
+                st.stop()
+            preds = [log for log in out['tool_logs'] if log['name'] == 'predict_inside_temp']
+            if len(preds) >= 2:
+                preds.sort(key=lambda l: l['args']['solar_radiation'])
+                n_args, d_args = preds[0]['args'], preds[-1]['args']
+                st.session_state.report = build_report(p['crop'], n_args['outside_temp'], d_args['outside_temp'],
+                                                       d_args['solar_radiation'], d_args['wind_speed'])
+            else:
+                st.session_state.report = None
+            st.session_state.agent_out = out
+    st.session_state.step = 3
+    st.rerun()
+
+else:
+    if st.button('← 다시 입력하기'):
+        st.session_state.step = 1
+        st.rerun()
+    out = st.session_state.get('agent_out')
+    if out:
+        with st.container(border=True):
+            st.markdown('### AI 코멘트 :orange-badge[AI 생성 · 날씨는 웹 검색 결과]')
+            st.markdown(out['text'])
+            if out['sources']:
+                st.caption('출처: ' + ' · '.join(f"[{s['title'] or s['url']}]({s['url']})" if s['url'] else s['title']
+                                                 for s in out['sources']))
+            with st.expander('AI가 호출한 도구 보기 (Function Calling 로그)'):
+                for log in out['tool_logs']:
+                    st.code(f"{log['name']}({json.dumps(log['args'], ensure_ascii=False)})", language='python')
+    if st.session_state.report:
+        cases = render_report(st.session_state.report)
+
+        # ── 리포트 PDF 저장 (누르면 바로 다운로드)
+        from pdf_report import make_pdf
+        source = '직접 입력' if st.session_state.mode == 'manual' else 'AI 웹 검색 (확인 필요)'
+        pdf = make_pdf(st.session_state.report, cases, make_persona(st.session_state.report), source,
+                       agent_text=out['text'] if out else None)
+        with st.container(border=True):
+            st.markdown('##### 리포트를 PDF로 저장하시겠습니까?')
+            st.caption('입력 날씨와 출처, 예측 범위, 실제 농가 기록, 할 일, 한계와 데이터 출처가 A4로 정리됩니다.')
+            st.download_button('PDF로 저장', data=pdf, file_name=f"Farmaco_예보리포트_{st.session_state.report['crop']}.pdf",
+                               mime='application/pdf', type='primary', icon=':material/download:', key='pdf_save')
+    elif out:
+        st.info('AI가 예측 도구를 두 번 호출하지 않았거나 예보 숫자가 허용 범위 밖이라 차트는 생략했어요. '
+                '위 코멘트를 참고해 주세요.')
+

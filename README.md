@@ -19,7 +19,10 @@ farmaco/
 ├── agent.py                  # Responses API Function Calling 루프 (web_search, file_search)
 ├── build_vector_store.py     # 재배 매뉴얼 → 벡터스토어 생성
 ├── report/                   # 기술 정리 PDF
-└── app.py                    # Streamlit 웹 앱
+├── app.py                    # Streamlit 진입 파일 (상단 메뉴 · 공통 스타일 · 푸터)
+├── ui_common.py              # 화면 공통 함수 (리포트 차트, 헬퍼)
+├── app_pages/                # 페이지: home(홈) · forecast(온실 예보) · monitor(실측 모니터링) · chat(AI 상담)
+└── assets/logo.svg          # 로고 (누르면 홈으로 이동)
 ```
 
 ## 실행 순서
@@ -39,7 +42,7 @@ API 키가 없어도 **직접 입력 예보, 리포트, 실제 농가 모니터�
 | web_search | `agent.py` `get_tools()` → 내일 날씨 예보 검색 |
 | file_search | `agent.py` `get_tools()` + `build_vector_store.py` → 재배 매뉴얼 (**매뉴얼 PDF 확보 후 동작**) |
 | ML 모델 커스텀 툴 | `tools.py` `predict_inside_temp`(RandomForest 회귀), `detect_anomaly`(IsolationForest) |
-| Streamlit UI | `app.py` 소개 페이지 + 예보 리포트 · 실측 모니터링 · AI 상담 |
+| Streamlit UI | `app.py` 상단 메뉴 + `app_pages/` 홈 · 온실 예보 · 실측 모니터링 · AI 상담 |
 
 ## 모델 성능
 `python compare_models.py` → `model/compare_results.json` (온도 예측용 175,237행 · 농가 36곳, 평가 농가 9곳)
