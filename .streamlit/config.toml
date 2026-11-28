@@ -1,10 +1,14 @@
-# Farm'ACO 테마 - 실제 스마트팜 기업 사이트 패턴(밝은 미색 배경, 검정 글자, 진녹색 포인트)
+# Farm'ACO 테마 - 실제 스마트팜 기업 사이트 패턴(밝은 미색 배경, 검정 글자, 진녹색 포인트 1색)
 [theme]
 base = "light"
-primaryColor = "#1f4d2b"              # 포인트 색 (슬라이더·체크박스) - 진녹색
+primaryColor = "#1f4d2b"              # 포인트 색 (주요 버튼·슬라이더·선택 상태) - 진녹색
 backgroundColor = "#f6f7f2"           # 전체 배경 (미색)
 secondaryBackgroundColor = "#eceee6"  # 입력칸 배경
 textColor = "#161616"
+borderColor = "#dcdfd6"
+linkColor = "#1f4d2b"
+baseRadius = "8px"                    # 모서리를 살짝 둥글게 (각진 검정 상자보다 차분하게)
+paddingTop = "1.5rem"                 # 상단 메뉴와 본문 사이 여백 줄임
 
 [client]
 toolbarMode = "minimal"   # 우측 상단 Deploy 버튼 숨김

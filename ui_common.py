@@ -1,0 +1,220 @@
+"""
+Farm'ACO(팜파고) - 화면 공통 모듈
+여러 페이지(app_pages/)가 함께 쓰는 상수·헬퍼·리포트 그리기 함수
+"""
+import os
+import json
+import pandas as pd
+import streamlit as st
+import plotly.graph_objects as go
+from dotenv import load_dotenv
+
+from tools import predict_inside_temp, detect_anomaly, META, CROPS
+
+load_dotenv()
+HAS_KEY = bool(os.getenv('OPENAI_API_KEY'))
+M = META['metrics']
+
+# Plotly 차트: 밝은 배경용 템플릿 + 투명 배경 + Pretendard (모든 차트에 한 번에 적용)
+import plotly.io as pio
+pio.templates['farmaco'] = go.layout.Template(pio.templates['plotly_white'])
+pio.templates['farmaco'].layout.update(paper_bgcolor='rgba(0,0,0,0)', plot_bgcolor='rgba(0,0,0,0)',
+                                       polar_bgcolor='rgba(0,0,0,0)',
+                                       font=dict(family="'Pretendard Variable', Pretendard, 'Malgun Gothic', sans-serif", color='#3a3c37'))
+pio.templates.default = 'farmaco'
+
+SKY_SOLAR = {'맑음': 600, '구름많음': 300, '흐림·비': 150}
+COLORS = {'정상': '#1f4d2b', '주의(저온)': '#3b6ea5', '위험(저온)': '#1d4e89',
+          '주의(고온)': '#c26a1b', '위험(고온)': '#b23a2b'}
+
+
+def step_bar(step):
+    names = ['1. 온실 정보 입력', '2. AI 정밀 분석', '3. 맞춤형 리포트 확인']
+    html = '<div class="step-wrap">'
+    for i, n in enumerate(names, start=1):
+        on = 'on' if step >= i else ''
+        html += f'<span class="step {on}">{n}</span>'
+        if i < 3:
+            html += f'<span class="bar {"on" if step > i else ""}"></span>'
+    st.markdown(html + '</div>', unsafe_allow_html=True)
+
+
+def desc(text):
+    st.markdown(f'<div class="desc">{text}</div>', unsafe_allow_html=True)
+
+
+@st.cache_data
+def load_samples():
+    return pd.read_csv('data/sample_series.csv', encoding='utf-8-sig')
+
+
+# ─────────────────────────────────────────
+# 리포트 계산: 새벽(최저기온, 일사 0) / 한낮(최고기온, 하늘상태 일사)
+# ─────────────────────────────────────────
+def build_report(crop, t_min, t_max, solar_day, wind, humidity=None, co2=None):
+    night = predict_inside_temp(crop, t_min, 0, wind)
+    day = predict_inside_temp(crop, t_max, solar_day, wind)
+    if 'error' in night or 'error' in day:  # AI가 찾은 예보 숫자가 허용 범위 밖이면 차트를 만들지 않음
+        return None
+    anomaly = None
+    if humidity is not None and co2 is not None:
+        anomaly = detect_anomaly(crop, night['predicted_inside_temp'], humidity, co2)
+    return {'crop': crop, 'night': night, 'day': day, 'anomaly': anomaly,
+            'inputs': {'최저기온': t_min, '최고기온': t_max, '한낮 일사량': solar_day, '풍속': wind}}
+
+
+def make_persona(report):
+    n, d = report['night']['level'], report['day']['level']
+    if '저온' in n and '고온' in d:
+        return '일교차 롤러코스터형', '#6b3fa0', '새벽엔 너무 춥고 한낮엔 너무 더워요. 보온과 환기를 시간대별로 나눠 관리해야 해요.'
+    if n == '위험(저온)':
+        return '한파 경계형', '#1d4e89', '새벽 내부 온도가 실제 농가 밤 기록 하위 5%보다 낮아질 수 있어요. 보온 커튼과 난방기를 미리 점검하세요.'
+    if n == '주의(저온)':
+        return '야간 보온 관리형', '#3b6ea5', '새벽에 평소보다 쌀쌀해져요. 해 지기 전 보온 커튼을 닫아 두는 게 좋아요.'
+    if '고온' in d:
+        return '한낮 과열 주의형', '#b23a2b', '한낮 내부 온도가 평소보다 높아져요. 오전 중 천창·측창 환기와 차광을 준비하세요.'
+    return '안정 운영형', '#1f4d2b', '내일은 실제 스마트팜 농가들의 평소 범위 안에서 운영될 것으로 보여요.'
+
+
+@st.cache_data
+def load_records():
+    """실측 근거용 원본 기록 (온도 예측 학습에 쓴 것과 같은 전처리)"""
+    df = pd.read_csv('data/smartfarm.csv', encoding='cp949',
+                     usecols=['시군', '품목', '정제_여부', '농가_ID', '정제_값', '일사량_외부', '온도_내부'])
+    df = df.rename(columns={'정제_값': '외부온도'})
+    df = df[(df['정제_여부'] != 4) & df['품목'].isin(CROPS)]
+    df['농가'] = df['시군'] + '_' + df['품목'] + '_' + df['농가_ID'].astype(str)
+    return df.dropna(subset=['외부온도', '일사량_외부', '온도_내부'])
+
+
+def similar_cases(crop, outside_temp, solar):
+    """같은 작물·외부온도 ±1℃·비슷한 일사량(밤은 0, 낮은 ±150)인 실제 기록의 내부 온도 요약"""
+    df = load_records()
+    m = (df['품목'] == crop) & (df['외부온도'].sub(outside_temp).abs() <= 1)
+    m &= (df['일사량_외부'] == 0) if solar == 0 else (df['일사량_외부'].sub(solar).abs() <= 150)
+    sub = df[m]
+    if sub.empty:
+        return {'n': 0}
+    q = sub['온도_내부'].quantile([0.25, 0.5, 0.75]).round(1)
+    return {'n': int(len(sub)), 'farms': int(sub['농가'].nunique()),
+            'median': float(q[0.5]), 'p25': float(q[0.25]), 'p75': float(q[0.75])}
+
+
+def render_report(report):
+    crop, night, day = report['crop'], report['night'], report['day']
+    stats = META['crop_stats'][crop]
+    inside = stats['온도_내부']                          # 낮 비교 기준: 실제 농가 전체 기록
+    inside_n = stats.get('온도_내부_밤', inside)          # 새벽 비교 기준: 실제 농가 밤(일사량 0) 기록
+
+    mae = META['metrics']['mae']
+    cases = {'night': similar_cases(crop, report['inputs']['최저기온'], 0),
+             'day': similar_cases(crop, report['inputs']['최고기온'], report['inputs']['한낮 일사량'])}
+
+    st.success('분석이 완료되었습니다.')
+    if night.get('caution'):
+        st.warning(night['caution'])
+
+    # ── 예측값 (점이 아니라 범위로 표시: 처음 보는 농가 기준 평균 오차 ±MAE)
+    st.markdown(':green-badge[모델 예측] 랜덤포레스트가 예측한 값입니다. 실제 온실은 표시된 범위 안에서 달라질 수 있어요.')
+    c1, c2, c3 = st.columns(3)
+    for col, label, r, ref in [(c1, '새벽 예측 내부 온도', night, inside_n), (c2, '한낮 예측 내부 온도', day, inside)]:
+        v = r['predicted_inside_temp']
+        col.metric(label, f"{v}℃", f"{v - ref['p50']:+.1f}℃ (농가 평소 대비) · 범위 {v - mae:.1f}~{v + mae:.1f}℃")
+    c3.metric('모델 평균 오차', f"±{mae}℃", f"처음 보는 농가 기준 R² {META['metrics']['r2']}", delta_color='off')
+
+    # ── 실측 근거: 비슷한 날씨였던 실제 농가 기록 (예측이 아니라 실제 값)
+    with st.container(border=True):
+        st.markdown(':blue-badge[실측 기록] **비슷한 날씨였던 실제 농가는 몇 도였나**')
+        for key, label, t in [('night', '새벽', report['inputs']['최저기온']), ('day', '한낮', report['inputs']['최고기온'])]:
+            cs = cases[key]
+            if cs['n'] >= 10:
+                st.markdown(f"- **{label}** (외부 {t}℃ ±1℃): 실제 {crop} 농가 내부 온도 중앙값 **{cs['median']}℃** "
+                            f"(보통 {cs['p25']}~{cs['p75']}℃ · 기록 {cs['n']:,}건 · 농가 {cs['farms']}곳)")
+            else:
+                st.markdown(f"- **{label}** (외부 {t}℃): 비슷한 실제 기록이 {cs['n']}건뿐이라 비교하지 않습니다.")
+        st.caption('경기도 스마트팜 농가 수집 데이터(공공데이터포털)에서 같은 작물·비슷한 외부 조건의 실제 기록을 찾은 결과입니다.')
+
+    # ── 나의 온실 유형 + 할 일
+    title, color, text = make_persona(report)
+    st.markdown(f'<div class="persona" style="border-color:{color}; background:{color}12;">'
+                f'<b style="color:{color}; font-size:18px;">{title}</b><br>{text}</div>',
+                unsafe_allow_html=True)
+
+    # ── 차트 3개: 위험도 게이지 / 예측 근거 / 분포 속 위치
+    col1, col2 = st.columns(2)
+    with col1:
+        st.markdown('##### 새벽 내부 온도 위험도')
+        desc(f'{crop} 실제 스마트팜 {stats["farms"]}곳의 밤 내부 온도 분포와 비교합니다. 초록 구간이 평소 범위예요.')
+        fig = go.Figure(go.Indicator(
+            mode='gauge+number+delta', value=night['predicted_inside_temp'],
+            number={'suffix': '℃', 'font': {'family': 'Malgun Gothic, Apple SD Gothic Neo, sans-serif'}},
+            delta={'reference': inside_n['p50'], 'suffix': '℃',
+                   'decreasing': {'color': '#3b6ea5'}, 'increasing': {'color': '#b23a2b'},
+                   'font': {'family': 'Malgun Gothic, Apple SD Gothic Neo, sans-serif'}},
+            gauge={'axis': {'range': [0, 40]},
+                   'bar': {'color': COLORS[night['level']]},
+                   'steps': [{'range': [0, inside_n['p5']], 'color': 'rgba(59,110,165,0.30)'},
+                             {'range': [inside_n['p5'], inside_n['p25']], 'color': 'rgba(59,110,165,0.15)'},
+                             {'range': [inside_n['p25'], inside_n['p75']], 'color': 'rgba(31,77,43,0.18)'},
+                             {'range': [inside_n['p75'], inside_n['p95']], 'color': 'rgba(194,106,27,0.18)'},
+                             {'range': [inside_n['p95'], 40], 'color': 'rgba(178,58,43,0.20)'}]}))
+        fig.update_layout(height=280, margin=dict(t=20, b=10, l=30, r=30))
+        st.plotly_chart(fig, width='stretch')
+
+    with col2:
+        st.markdown('##### 새벽 예측은 어떻게 나왔나')
+        desc('평소 평균에서 시작해 요인별로 온도를 얼마나 올리고 내렸는지 분해했어요.')
+        contrib = night['contributions']
+        fig = go.Figure(go.Waterfall(
+            measure=['absolute'] + ['relative'] * len(contrib) + ['total'],
+            x=['평소 평균'] + list(contrib.keys()) + ['예측'],
+            y=[night['baseline']] + list(contrib.values()) + [0],
+            text=[f"{night['baseline']}℃"] + [f'{v:+.1f}' for v in contrib.values()] + [f"{night['predicted_inside_temp']}℃"],
+            textposition='outside',
+            increasing={'marker': {'color': '#c26a1b'}}, decreasing={'marker': {'color': '#3b6ea5'}},
+            totals={'marker': {'color': '#1f4d2b'}}))
+        fig.update_layout(height=280, yaxis_title='℃', margin=dict(t=10, b=10))
+        st.plotly_chart(fig, width='stretch')
+
+    st.markdown(f'##### {crop} 농가 내부 온도 분포 속 내일 예측 위치')
+    desc('실제 농가 기록 전체의 내부 온도 분포입니다. 세로선이 내일 예측값이에요.')
+    h = stats['inside_hist']
+    centers = [(x + y) / 2 for x, y in zip(h['edges'][:-1], h['edges'][1:])]
+    fig = go.Figure(go.Bar(x=centers, y=h['counts'], marker_color='#c9cec2', name='실제 농가 기록'))
+    fig.add_vline(x=night['predicted_inside_temp'], line_color='#1d4e89', line_width=3, annotation_text='새벽 예측')
+    fig.add_vline(x=day['predicted_inside_temp'], line_color='#b23a2b', line_width=3, annotation_text='한낮 예측')
+    fig.update_layout(height=260, xaxis_title='내부 온도(℃)', yaxis_title='기록 수', margin=dict(t=20, b=10))
+    st.plotly_chart(fig, width='stretch')
+
+    # 이상 탐지 결과
+    if report.get('anomaly'):
+        an = report['anomaly']
+        st.markdown('##### 현재 습도·CO2 이상 환경 진단 :green-badge[모델 판정]')
+        if an['is_anomaly'] or an['out_of_range']:
+            st.warning(' / '.join(an['out_of_range']) if an['out_of_range'] else '평소 패턴과 다른 조합이에요.')
+        else:
+            st.info('평소 실제 농가 패턴 범위 안이에요.')
+
+    st.caption(f"{night['model_note']}. 난방기·보온 설정에 따라 실제 값은 달라질 수 있어요. "
+               '데이터 출처: 경기도 스마트팜 농가 수집 데이터(공공데이터포털)')
+    return cases
+
+
+
+def html(*lines):
+    """HTML 조각 출력. 줄 앞 공백이 4칸 이상이면 마크다운 코드블록이 되므로 공백 없이 이어 붙인다."""
+    st.markdown(''.join(lines), unsafe_allow_html=True)
+
+
+def page_header(kicker, title, text):
+    """내부 페이지 공통 머리말: 작은 분류 문구 + 제목 + 한 줄 설명"""
+    html(f'<div class="page-head"><div class="kicker">{kicker}</div><h1>{title}</h1><p>{text}</p></div>')
+
+
+@st.cache_data
+def load_compare():
+    """compare_models.py 실행 결과 (처음 보는 농가 기준 모델 비교표)"""
+    if os.path.exists('model/compare_results.json'):
+        with open('model/compare_results.json', encoding='utf-8') as f:
+            return json.load(f)
+    return None

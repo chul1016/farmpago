@@ -1,0 +1,95 @@
+"""AI 상담 페이지: GPT가 예측·진단 도구를 스스로 골라 호출하는 챗봇 (Function Calling 시연)"""
+import streamlit as st
+
+from ui_common import HAS_KEY, html, page_header
+
+page_header('AI assistant', 'AI 상담',
+            '질문하면 AI가 온도 예측 모델, 이상 환경 진단, 날씨 검색 중 필요한 것을 골라 근거와 함께 답합니다.')
+
+# 실제 서비스 상담창 구성: 왼쪽 대화창 / 오른쪽 안내·추천 질문 패널
+if 'messages' not in st.session_state:
+    st.session_state.messages = []
+    st.session_state.prev_id = None
+
+TOOL_NAMES = {'predict_inside_temp': '온도 예측 모델', 'detect_anomaly': '이상 환경 진단'}
+EXAMPLES = ['평택 방울토마토인데 내일 한파 오면 온실 몇 도까지 떨어져?',
+            '오이 온실인데 지금 습도 95%, CO2 900ppm이면 괜찮아?',
+            '완숙토마토 겨울철 야간 적정 온도랑 보온 방법 알려줘']
+AVATAR = {'assistant': ':material/eco:', 'user': ':material/person:'}
+
+def show_tools(m):
+    """답변 아래에 GPT가 스스로 고른 도구를 표시 (Function Calling 시연용)"""
+    logs = m.get('tool_logs') or []
+    if logs:
+        names = {}
+        for log in logs:
+            n = TOOL_NAMES.get(log['name'], log['name'])
+            names[n] = names.get(n, 0) + 1
+        st.markdown('<div class="tool-line">사용한 도구 · ' +
+                    ' · '.join(f'{n} {c}회' for n, c in names.items()) + '</div>', unsafe_allow_html=True)
+        with st.expander('도구 호출 상세'):
+            for log in logs:
+                st.json({'도구': log['name'], '입력': log['args'], '결과': log['result']}, expanded=False)
+    if m.get('sources'):
+        st.caption('출처: ' + ' · '.join(f"[{s['title'] or s['url']}]({s['url']})" if s['url'] else s['title']
+                                         for s in m['sources']))
+
+chat_col, side_col = st.columns([2.3, 1], gap='large')
+
+with side_col:
+    status = ('<span class="dot on"></span>상담 가능' if HAS_KEY
+              else '<span class="dot"></span>API 키 없음 · 상담 꺼짐')
+    html('<div class="side">',
+         '<div class="side-label">Assistant</div>',
+         '<div class="side-name">Farm&#39;ACO AI 코치</div>',
+         f'<div class="side-status">{status}</div>',
+         '<div class="side-label" style="margin-top:22px">이렇게 답합니다</div>',
+         '<div class="cap"><b>온실 내부 온도 예측</b><span>랜덤포레스트 모델</span></div>',
+         '<div class="cap"><b>이상 환경 진단</b><span>IsolationForest 모델</span></div>',
+         '<div class="cap"><b>날씨 예보 검색</b><span>웹 검색</span></div>',
+         '<div class="cap off"><b>재배 매뉴얼 검색</b><span>준비 중</span></div>',
+         '<div class="side-label" style="margin-top:22px">추천 질문</div></div>')
+    for i, ex in enumerate(EXAMPLES):
+        if st.button(ex, width='stretch', disabled=not HAS_KEY, key=f'ex_{i}'):
+            st.session_state.pending_q = ex
+    if st.session_state.messages and st.button('대화 초기화', width='stretch', key='chat_reset'):
+        st.session_state.messages = []
+        st.session_state.prev_id = None
+        st.rerun()
+
+with chat_col:
+    box = st.container(height=520, border=True)
+    with box:
+        # 첫 인사 (화면 표시용, API 대화 기록에는 넣지 않음)
+        with st.chat_message('assistant', avatar=AVATAR['assistant']):
+            st.markdown("안녕하세요, **Farm'ACO AI 코치**입니다. "
+                        '지역과 작물을 알려 주시면 내일 날씨를 찾아 '
+                        '온실 안 온도를 예측해 드리고, 지금 습도·CO2 값을 알려 주시면 평소와 다른지 확인해 드려요.')
+        for m in st.session_state.messages:
+            with st.chat_message(m['role'], avatar=AVATAR[m['role']]):
+                st.markdown(m['content'])
+                if m['role'] == 'assistant':
+                    show_tools(m)
+
+    placeholder = '예) 평택 오이 온실, 내일 새벽 몇 도까지 떨어질까?' if HAS_KEY else '.env에 OPENAI_API_KEY를 넣으면 상담할 수 있어요'
+    typed = st.chat_input(placeholder, disabled=not HAS_KEY)
+    q = typed or st.session_state.pop('pending_q', None)
+    if q:
+        st.session_state.messages.append({'role': 'user', 'content': q})
+        with box:
+            with st.chat_message('user', avatar=AVATAR['user']):
+                st.markdown(q)
+            with st.chat_message('assistant', avatar=AVATAR['assistant']):
+                try:
+                    with st.spinner('필요한 도구를 고르고 있어요...'):
+                        from agent import run_agent
+                        out = run_agent(q, previous_response_id=st.session_state.prev_id)
+                    msg = {'role': 'assistant', 'content': out['text'] or '답변을 만들지 못했어요. 질문을 조금 바꿔 다시 물어봐 주세요.',
+                           'tool_logs': out['tool_logs'], 'sources': out['sources']}
+                    st.session_state.prev_id = out['response_id']
+                except Exception as e:  # 네트워크·API 오류가 나도 앱이 멈추지 않도록
+                    msg = {'role': 'assistant', 'content': f'지금은 답변할 수 없어요. 잠시 후 다시 시도해 주세요. (오류: {type(e).__name__})'}
+                st.markdown(msg['content'])
+                show_tools(msg)
+        st.session_state.messages.append(msg)
+
