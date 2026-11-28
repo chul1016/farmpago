@@ -69,6 +69,9 @@ def make_models():
         'KNN': make_pipeline(StandardScaler(), KNeighborsRegressor(n_neighbors=10, n_jobs=-1)),
         # 프로토타입(train_models.py)과 같은 설정
         '랜덤포레스트': RandomForestRegressor(n_estimators=100, max_depth=12, n_jobs=-1, random_state=42),
+        # 실제 서비스 모델: 외부온도에 단조 제약 (추울수록 내부온도가 올라가는 역전 방지, train_models.py와 동일)
+        '랜덤포레스트(단조 제약)': RandomForestRegressor(n_estimators=100, max_depth=12, n_jobs=-1, random_state=42,
+                                                monotonic_cst=[1, 0, 0, 0, 0, 0]),
     }
 
 
@@ -134,8 +137,11 @@ if __name__ == '__main__':
     print('\n=== 모델 비교표 ===')
     print(table)
 
-    best = max(results, key=lambda n: results[n]['farm_split']['r2'])
-    print(f'\n농가 단위 기준 가장 정확한 모델: {best}')
+    top = max(results, key=lambda n: results[n]['farm_cv5_r2_mean'])
+    print(f'\n농가 5겹 교차검증 기준 가장 정확한 모델: {top}')
+    # 서비스에는 단조 제약 모델을 사용 (정확도가 비슷하면 상식에 맞는 예측을 우선)
+    best = '랜덤포레스트(단조 제약)'
+    print(f'서비스 사용 모델: {best}')
 
     output = {
         'features': FEATURES,

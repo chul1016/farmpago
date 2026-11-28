@@ -1,5 +1,5 @@
 """
-온실 예보관 - ML 커스텀 툴
+Farm'ACO(팜파고) - ML 커스텀 툴
 GPT가 Function Calling으로 호출하는 함수들과 JSON Schema 명세
 """
 import json
@@ -79,7 +79,11 @@ def predict_inside_temp(crop, outside_temp, solar_radiation, wind_speed):
         key = '작물 특성' if col.startswith('품목_') else FEATURE_NAMES_KR[col]
         grouped[key] = grouped.get(key, 0) + float(v)
 
-    stats = META['crop_stats'][crop]['온도_내부']
+    # 비교 기준: 밤(일사량 0) 예측은 실제 농가의 '밤' 기록과, 낮 예측은 전체 기록과 비교
+    #   (낮·밤을 합친 분포로 비교하면 원래 추운 새벽은 늘 하위권 → 거의 항상 '위험'이 나오던 문제 수정)
+    is_night = solar_radiation == 0
+    crop_stats = META['crop_stats'][crop]
+    stats = crop_stats.get('온도_내부_밤', crop_stats['온도_내부']) if is_night else crop_stats['온도_내부']
     if pred < stats['p5']:
         level = '위험(저온)'
     elif pred < stats['p25']:
@@ -97,10 +101,14 @@ def predict_inside_temp(crop, outside_temp, solar_radiation, wind_speed):
         'predicted_inside_temp': round(pred, 1),
         'level': level,
         'reference_range': {'하위5%': stats['p5'], '중간50%': [stats['p25'], stats['p75']], '상위5%': stats['p95']},
+        'reference_basis': '실제 농가 밤 기록' if is_night else '실제 농가 전체 기록',
         'baseline': round(base, 1),
         'contributions': {k: round(v, 2) for k, v in grouped.items()},
         'model_note': f"경기도 {META['metrics']['total_farms']}개 스마트팜 실측 기반, "
                       f"처음 보는 농가 기준 평균 오차 ±{META['metrics']['mae']}℃",
+        # 기록이 적은 혹한 구간은 예측이 실제보다 덜 떨어질 수 있음을 정직하게 알림
+        'caution': (f"영하 10℃ 이하는 학습 기록이 적은 구간(밤 {META.get('low_temp_night_rows', '-')}행)이라 "
+                    "실제 온실은 예측보다 더 낮아질 수 있습니다.") if outside_temp <= -10 else None,
     }
 
 

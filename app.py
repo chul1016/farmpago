@@ -1,5 +1,5 @@
 """
-온실 예보관 - Streamlit 웹 앱
+Farm'ACO(팜파고) - Streamlit 웹 앱
 실행: streamlit run app.py
 """
 import os
@@ -242,7 +242,7 @@ def make_persona(report):
     if '저온' in n and '고온' in d:
         return '일교차 롤러코스터형', '#6b3fa0', '새벽엔 너무 춥고 한낮엔 너무 더워요. 보온과 환기를 시간대별로 나눠 관리해야 해요.'
     if n == '위험(저온)':
-        return '한파 경계형', '#1d4e89', '새벽 내부 온도가 실제 농가 하위 5%보다 낮아질 수 있어요. 보온 커튼과 난방기를 미리 점검하세요.'
+        return '한파 경계형', '#1d4e89', '새벽 내부 온도가 실제 농가 밤 기록 하위 5%보다 낮아질 수 있어요. 보온 커튼과 난방기를 미리 점검하세요.'
     if n == '주의(저온)':
         return '야간 보온 관리형', '#3b6ea5', '새벽에 평소보다 쌀쌀해져요. 해 지기 전 보온 커튼을 닫아 두는 게 좋아요.'
     if '고온' in d:
@@ -253,15 +253,18 @@ def make_persona(report):
 def render_report(report):
     crop, night, day = report['crop'], report['night'], report['day']
     stats = META['crop_stats'][crop]
-    inside = stats['온도_내부']
+    inside = stats['온도_내부']                          # 낮 비교 기준: 실제 농가 전체 기록
+    inside_n = stats.get('온도_내부_밤', inside)          # 새벽 비교 기준: 실제 농가 밤(일사량 0) 기록
 
     st.success('분석이 완료되었습니다! 아래 리포트를 확인해 주세요.')
+    if night.get('caution'):
+        st.warning(night['caution'])
 
     c1, c2, c3 = st.columns(3)
     c1.metric('새벽 예측 내부 온도', f"{night['predicted_inside_temp']}℃",
-              f"{night['predicted_inside_temp'] - inside['p50']:+.1f}℃ (평소 중앙값 대비)")
+              f"{night['predicted_inside_temp'] - inside_n['p50']:+.1f}℃ (농가 평소 밤 대비)")
     c2.metric('한낮 예측 내부 온도', f"{day['predicted_inside_temp']}℃",
-              f"{day['predicted_inside_temp'] - inside['p50']:+.1f}℃ (평소 중앙값 대비)")
+              f"{day['predicted_inside_temp'] - inside['p50']:+.1f}℃ (농가 평소 대비)")
     c3.metric('모델 신뢰도', f"±{META['metrics']['mae']}℃",
               f"처음 보는 농가 기준 R² {META['metrics']['r2']}", delta_color='off')
 
@@ -276,33 +279,33 @@ def render_report(report):
     col1, col2 = st.columns(2)
     with col1:
         st.markdown('##### 1. 새벽 최저 내부 온도 위험도')
-        desc(f'{crop} 실제 스마트팜 {stats["farms"]}곳의 내부 온도 분포와 비교합니다. 초록 구간이 평소 범위예요.')
+        desc(f'{crop} 실제 스마트팜 {stats["farms"]}곳의 밤(해가 없는 시간) 내부 온도 분포와 비교합니다. 초록 구간이 평소 범위예요.')
         fig = go.Figure(go.Indicator(
             mode='gauge+number+delta', value=night['predicted_inside_temp'],
-            number={'suffix': '℃'}, delta={'reference': inside['p50'], 'suffix': '℃'},
+            number={'suffix': '℃'}, delta={'reference': inside_n['p50'], 'suffix': '℃'},
             gauge={'axis': {'range': [0, 40]},
                    'bar': {'color': COLORS[night['level']]},
-                   'steps': [{'range': [0, inside['p5']], 'color': 'rgba(59,130,246,0.45)'},
-                             {'range': [inside['p5'], inside['p25']], 'color': 'rgba(59,130,246,0.2)'},
-                             {'range': [inside['p25'], inside['p75']], 'color': 'rgba(34,197,94,0.35)'},
-                             {'range': [inside['p75'], inside['p95']], 'color': 'rgba(249,115,22,0.3)'},
-                             {'range': [inside['p95'], 40], 'color': 'rgba(239,68,68,0.35)'}]}))
+                   'steps': [{'range': [0, inside_n['p5']], 'color': 'rgba(59,130,246,0.45)'},
+                             {'range': [inside_n['p5'], inside_n['p25']], 'color': 'rgba(59,130,246,0.2)'},
+                             {'range': [inside_n['p25'], inside_n['p75']], 'color': 'rgba(34,197,94,0.35)'},
+                             {'range': [inside_n['p75'], inside_n['p95']], 'color': 'rgba(249,115,22,0.3)'},
+                             {'range': [inside_n['p95'], 40], 'color': 'rgba(239,68,68,0.35)'}]}))
         fig.update_layout(height=280, margin=dict(t=20, b=10, l=30, r=30))
         st.plotly_chart(fig, width='stretch')
 
     with col2:
         st.markdown('##### 2. 시간대별 예측 온도 vs 평소 범위')
-        desc('막대가 예측값, 세로선이 평소 중앙값이에요. 파랑=저온, 초록=평소, 빨강=고온 구간.')
-        for label, r in [('새벽', night), ('한낮', day)]:
+        desc('막대가 예측값, 세로선이 평소 중앙값이에요. 새벽은 농가의 밤 기록, 한낮은 전체 기록과 비교합니다.')
+        for label, r, ref in [('새벽', night, inside_n), ('한낮', day, inside)]:
             fig = go.Figure(go.Indicator(
                 mode='number+gauge', value=r['predicted_inside_temp'], number={'suffix': '℃'},
                 title={'text': label, 'font': {'size': 13}},
                 gauge={'shape': 'bullet', 'axis': {'range': [0, 45]},
-                       'threshold': {'line': {'color': 'red', 'width': 3}, 'value': inside['p50']},
+                       'threshold': {'line': {'color': 'red', 'width': 3}, 'value': ref['p50']},
                        'bar': {'color': '#161616', 'thickness': 0.35},
-                       'steps': [{'range': [0, inside['p25']], 'color': 'rgba(59,130,246,0.45)'},
-                                 {'range': [inside['p25'], inside['p75']], 'color': 'rgba(34,197,94,0.35)'},
-                                 {'range': [inside['p75'], 45], 'color': 'rgba(239,68,68,0.35)'}]}))
+                       'steps': [{'range': [0, ref['p25']], 'color': 'rgba(59,130,246,0.45)'},
+                                 {'range': [ref['p25'], ref['p75']], 'color': 'rgba(34,197,94,0.35)'},
+                                 {'range': [ref['p75'], 45], 'color': 'rgba(239,68,68,0.35)'}]}))
             fig.update_layout(height=110, margin=dict(t=10, b=10, l=80, r=30))
             st.plotly_chart(fig, width='stretch')
 
@@ -675,7 +678,7 @@ with tab3:
                   else '<span class="dot"></span>API 키 없음 · 상담 꺼짐')
         html('<div class="side">',
              '<div class="side-label">Assistant</div>',
-             '<div class="side-name">온실 예보관</div>',
+             '<div class="side-name">Farm&#39;ACO AI 코치</div>',
              f'<div class="side-status">{status}</div>',
              '<div class="side-label" style="margin-top:22px">이렇게 답합니다</div>',
              '<div class="cap"><b>온실 내부 온도 예측</b><span>랜덤포레스트 모델</span></div>',
@@ -696,7 +699,8 @@ with tab3:
         with box:
             # 첫 인사 (화면 표시용, API 대화 기록에는 넣지 않음)
             with st.chat_message('assistant', avatar=AVATAR['assistant']):
-                st.markdown('안녕하세요, **온실 예보관**입니다. 지역과 작물을 알려 주시면 내일 날씨를 찾아 '
+                st.markdown("안녕하세요, **Farm'ACO AI 코치**입니다. "
+                            '지역과 작물을 알려 주시면 내일 날씨를 찾아 '
                             '온실 안 온도를 예측해 드리고, 지금 습도·CO2 값을 알려 주시면 평소와 다른지 확인해 드려요.')
             for m in st.session_state.messages:
                 with st.chat_message(m['role'], avatar=AVATAR[m['role']]):

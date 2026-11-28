@@ -2,3 +2,6 @@
 __pycache__/
 *.pyc
 .streamlit/secrets.toml
+
+# Claude Code 작업용 메모 (팀 내부 기록 포함, 저장소에 올리지 않음)
+CLAUDE.md

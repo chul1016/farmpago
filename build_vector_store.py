@@ -17,7 +17,7 @@ if not pdf_paths:
     raise SystemExit('docs/ 폴더에 PDF가 없습니다. 재배 매뉴얼을 먼저 넣어 주세요.')
 
 # 1단계: 저장소 생성
-vs = client.vector_stores.create(name='온실예보관_재배매뉴얼')
+vs = client.vector_stores.create(name='Farmaco_재배매뉴얼')
 
 # 2단계: 파일 업로드 + 임베딩 완료까지 대기
 streams = [open(p, 'rb') for p in pdf_paths]

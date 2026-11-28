@@ -1,5 +1,5 @@
 """
-온실 예보관 - 데이터 전처리 + 모델 학습 스크립트
+Farm'ACO(팜파고) - 데이터 전처리 + 모델 학습 스크립트
 실행: python train_models.py
 결과: model/temp_model.pkl, model/anomaly_models.pkl, model/meta.json, data/sample_series.csv
 """
@@ -59,7 +59,12 @@ rng = np.random.RandomState(42)
 test_farms = set(rng.choice(farms, size=max(1, int(len(farms) * 0.25)), replace=False))
 is_test = temp_df['농가'].isin(test_farms)
 
-model = RandomForestRegressor(n_estimators=100, max_depth=12, n_jobs=-1, random_state=42)
+# 단조 제약(monotonic_cst): "외부온도가 오르면 내부온도는 내려가지 않는다"는 상식을 모델에 강제 (수업 외 기법)
+#   제약 없이 학습하면 기록이 적은 영하 10℃ 이하 밤 구간에서 -15℃가 -5℃보다 따뜻하게 예측되는 역전이 생겼음.
+#   실제 기록은 추울수록 내부온도도 내려감. 일사량은 낮 환기 때문에 단조 관계가 아닐 수 있어 외부온도에만 건다.
+#   순서: X_COLUMNS = [외부온도, 일사량, 풍속, 품목 3개] → 1=증가, 0=제약 없음
+MONOTONIC = [1, 0, 0, 0, 0, 0]
+model = RandomForestRegressor(n_estimators=100, max_depth=12, n_jobs=-1, random_state=42, monotonic_cst=MONOTONIC)
 model.fit(X_all[~is_test], y_all[~is_test])
 y_pred = model.predict(X_all[is_test])
 r2 = r2_score(y_all[is_test], y_pred)
@@ -92,6 +97,8 @@ meta = {
     'metrics': {'r2': round(r2, 3), 'mae': round(mae, 2),
                 'test_farms': len(test_farms), 'total_farms': int(len(farms)),
                 'train_rows': int(len(temp_df))},
+    # 영하 10℃ 이하 밤 기록 수 (데이터가 적은 구간 경고 문구에 사용)
+    'low_temp_night_rows': int(((temp_df['외부온도'] <= -10) & (temp_df['일사량_외부'] == 0)).sum()),
     'feature_importance': dict(zip(X_COLUMNS, model.feature_importances_.round(4).tolist())),
     'crop_stats': {},
 }
@@ -102,6 +109,10 @@ for crop in CROPS:
         s = sub[col].dropna()
         stats[col] = {f'p{p}': round(float(np.percentile(s, p)), 1) for p in (5, 25, 50, 75, 95)}
         stats[col]['mean'] = round(float(s.mean()), 1)
+    # 새벽 예측은 밤(일사량 0) 기록과 비교해야 공정함 → 밤 내부온도 분포를 따로 저장
+    night_in = sub.loc[sub['일사량_외부'] == 0, '온도_내부'].dropna()
+    stats['온도_내부_밤'] = {f'p{p}': round(float(np.percentile(night_in, p)), 1) for p in (5, 25, 50, 75, 95)}
+    stats['온도_내부_밤']['mean'] = round(float(night_in.mean()), 1)
     counts, edges = np.histogram(sub['온도_내부'].dropna(), bins=40)
     stats['inside_hist'] = {'counts': counts.tolist(), 'edges': edges.round(2).tolist()}
     stats['farms'] = int(sub['농가'].nunique())
@@ -118,12 +129,12 @@ for crop in CROPS:
     sub = df[df['품목'] == crop]
     best = None
     for farm, g in sub.groupby('농가'):
-        g = g[ENV_COLS + FEATURES]
-        ok = g.notna().all(axis=1).astype(int)
-        window = ok.rolling(168).sum()  # 168행 연속으로 결측 없는 구간 찾기
+        # 결측이 없고, 원본 파일에서도 바로 이어진 행(행 번호 차이 1)이어야 '한 농가의 연속 기록'으로 인정
+        ok = g[ENV_COLS + FEATURES].notna().all(axis=1) & (pd.Series(g.index, index=g.index).diff() == 1)
+        window = ok.astype(int).rolling(168).sum()  # 168행 연속으로 조건을 만족하는 구간 찾기
         if window.max() == 168:
-            end = window.idxmax()
-            best = sub.loc[end - 167:end].copy()
+            pos = int(np.argmax(window.fillna(0).to_numpy()))  # 농가 안에서의 위치 (앞쪽 NaN 제외)
+            best = g.iloc[pos - 167:pos + 1].copy()  # (버그 수정) 작물 전체가 아니라 같은 농가 안에서 자름
             break
     if best is not None:
         best['시간'] = range(len(best))
