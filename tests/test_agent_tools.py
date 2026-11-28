@@ -1,6 +1,6 @@
 """
 [Farm'ACO - AI 에이전트 · ML 커스텀 툴 · file_search 자동화 검증 테스트]
-담당: 이채원 · 조운철
+담당: 조운철
 실행:
   python tests/test_agent_tools.py
 """
