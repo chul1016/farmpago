@@ -186,12 +186,15 @@ def run_agent(user_message, previous_response_id=None, max_rounds=6):
                 f"```json\n{json.dumps(tool_logs, ensure_ascii=False, indent=2)}\n```"
             )
             try:
-                fallback_resp = client.responses.create(
-                    model=model,
-                    instructions=INSTRUCTIONS,
-                    input=summary_prompt,
-                    tools=[],
-                )
+                fallback_kwargs = {
+                    "model": model,
+                    "instructions": INSTRUCTIONS,
+                    "input": summary_prompt,
+                    "tools": [],
+                }
+                if previous_response_id:
+                    fallback_kwargs["previous_response_id"] = previous_response_id
+                fallback_resp = client.responses.create(**fallback_kwargs)
                 final_text = (getattr(fallback_resp, "output_text", "") or "").strip()
                 response = fallback_resp
             except Exception:
