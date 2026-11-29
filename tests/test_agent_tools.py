@@ -1,5 +1,5 @@
 """
-[Farm'ACO(팜파고) - AI 에이전트 · ML 커스텀 툴 · file_search 자동화 검증 테스트]
+[FarmPAGO(팜파고) - AI 에이전트 · ML 커스텀 툴 · file_search 자동화 검증 테스트]
 담당: 조운철
 실행:
   python tests/test_agent_tools.py
@@ -28,7 +28,7 @@ import tools
 
 def run_tests() -> None:
     print("============================================================")
-    print("  Farm'ACO(팜파고) 최신 규격 · 보안 · 에이전트 10종 자동 검증")
+    print("  FarmPAGO(팜파고) 최신 규격 · 보안 · 에이전트 10종 자동 검증")
     print("============================================================")
 
     # 1. predict_inside_temp 정상 예측 + 밤전용 기준(reference_basis) + 혹한 caution + 트리 기여도 합계

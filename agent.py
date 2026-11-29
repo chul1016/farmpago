@@ -1,5 +1,5 @@
 """
-Farm'ACO(팜파고) - AI 에이전트 (OpenAI Responses API + Function Calling)
+FarmPAGO(팜파고) - AI 에이전트 (OpenAI Responses API + Function Calling)
 수업 자료 'Function Calling 5단계 통신 루프' 그대로 구현 + 운영 안정성·보안 방어 보강
   1) 도구 명세 + 질문 전송 → 2) function_call 수신 → 3) json.loads 후 파이썬 함수 실행
   → 4) function_call_output + previous_response_id 전송 → 5) 최종 답변
@@ -21,7 +21,7 @@ MODEL = os.getenv("OPENAI_MODEL", "gpt-4o-mini")
 VECTOR_STORE_ID = os.getenv("VECTOR_STORE_ID")
 
 INSTRUCTIONS = """
-너는 Farm'ACO(팜파고)라는 스마트팜 환경 관리 AI 코치다. 사용자는 경기도에서 오이·방울토마토·완숙토마토를 키우는 농부다.
+너는 FarmPAGO(팜파고)라는 스마트팜 환경 관리 AI 코치다. 사용자는 경기도에서 오이·방울토마토·완숙토마토를 키우는 농부다.
 
 [일하는 순서]
 1. 사용자가 지역과 '내일/오늘 날씨'를 말하면 web_search로 그 지역의 해당일 최저기온, 최고기온, 하늘 상태, 풍속 예보를 찾는다.

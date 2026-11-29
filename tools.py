@@ -1,5 +1,5 @@
 """
-Farm'ACO(팜파고) - ML 커스텀 툴
+FarmPAGO(팜파고) - ML 커스텀 툴
 GPT가 Function Calling으로 호출하는 함수들과 JSON Schema 명세
 """
 import json

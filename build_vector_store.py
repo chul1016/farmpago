@@ -1,6 +1,6 @@
 """
-Farm'ACO(팜파고) - file_search 용 벡터스토어 구축 스크립트 (한 번만 실행)
-담당 보강: 조운철
+FarmPAGO(팜파고) - file_search 용 벡터스토어 구축 스크립트 (한 번만 실행)
+담당 보강: 조운철 (프로젝트 계획서 명시 서비스명 FarmPAGO 기준 통일)
 
 사용 방법:
 1) docs/ 폴더에 농촌진흥청 재배 매뉴얼(.pdf, .md, .txt)을 넣는다
@@ -37,7 +37,7 @@ def collect_manual_files(docs_dir: Path = DOCS_DIR) -> list[Path]:
 
 
 def build_vector_store(
-    store_name: str = "Farmaco_재배매뉴얼",
+    store_name: str = "FarmPAGO_재배매뉴얼",
     docs_dir: Path = DOCS_DIR,
     run_smoke_test: bool = True,
 ) -> str:
