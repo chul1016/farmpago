@@ -1,0 +1,162 @@
+"""
+[Farm'ACO(팜파고) - AI 에이전트 · ML 커스텀 툴 · file_search 자동화 검증 테스트]
+담당: 조운철
+실행:
+  python tests/test_agent_tools.py
+"""
+
+from __future__ import annotations
+
+import os
+import py_compile
+import sys
+from pathlib import Path
+from types import SimpleNamespace
+from unittest.mock import patch
+
+import numpy as np
+
+PROJECT_ROOT = Path(__file__).resolve().parent.parent
+os.chdir(PROJECT_ROOT)
+if str(PROJECT_ROOT) not in sys.path:
+    sys.path.insert(0, str(PROJECT_ROOT))
+
+import agent
+import build_vector_store
+import tools
+
+
+def run_tests() -> None:
+    print("============================================================")
+    print("  Farm'ACO(팜파고) 최신 규격 · 보안 · 에이전트 10종 자동 검증")
+    print("============================================================")
+
+    # 1. predict_inside_temp 정상 예측 + 밤전용 기준(reference_basis) + 혹한 caution + 트리 기여도 합계
+    r_night = tools.predict_inside_temp("오이", outside_temp=-12.0, solar_radiation=0.0, wind_speed=2.0)
+    r_day = tools.predict_inside_temp("오이", outside_temp=10.0, solar_radiation=600.0, wind_speed=2.0)
+    required_1 = {
+        "crop", "input", "predicted_inside_temp", "level",
+        "reference_range", "reference_basis", "baseline", "contributions", "model_note", "caution",
+    }
+    assert required_1.issubset(r_night.keys()), f"필수 키 누락: {r_night.keys()}"
+    assert r_night["reference_basis"] == "실제 농가 밤 기록"
+    assert r_day["reference_basis"] == "실제 농가 전체 기록"
+    assert r_night["caution"] is not None and r_day["caution"] is None
+    reconstructed = round(r_night["baseline"] + sum(r_night["contributions"].values()), 1)
+    assert abs(reconstructed - r_night["predicted_inside_temp"]) <= 0.3
+    print(f"[PASS 01] predict_inside_temp 밤전용 기준·혹한 caution·기여도 합계 통과 -> 밤 {r_night['predicted_inside_temp']}℃ ({r_night['level']})")
+
+    # 2. detect_anomaly 정상 vs 이상 환경 탐지
+    a_ok = tools.detect_anomaly("방울토마토", inside_temp=20.0, humidity=70.0, co2=450.0)
+    a_bad = tools.detect_anomaly("방울토마토", inside_temp=3.0, humidity=98.0, co2=1350.0)
+    assert not a_ok["is_anomaly"] and a_bad["is_anomaly"] and len(a_bad["out_of_range"]) >= 2
+    print(f"[PASS 02] detect_anomaly 정상({a_ok['anomaly_score']}) vs 이상({a_bad['anomaly_score']}) 통과")
+
+    # 3. 보안 입력 검증: 범위 초과, bool(True/False/np.bool_), NaN, inf, 문자열, 미지원 작물 차단 + numpy 스칼라 정상 허용
+    bad_cases = [
+        tools.predict_inside_temp("방울토마토", -999.0, 0.0, 1.0),
+        tools.predict_inside_temp("방울토마토", True, 0.0, 1.0),
+        tools.predict_inside_temp("방울토마토", False, 0.0, 1.0),
+        tools.predict_inside_temp("방울토마토", np.bool_(True), 0.0, 1.0),
+        tools.predict_inside_temp("방울토마토", float("nan"), 0.0, 1.0),
+        tools.predict_inside_temp("방울토마토", float("inf"), 0.0, 1.0),
+        tools.predict_inside_temp("방울토마토", "20", 0.0, 1.0),
+        tools.predict_inside_temp("국화", 10.0, 0.0, 1.0),
+        tools.detect_anomaly("방울토마토", True, 70.0, 450.0),
+        tools.detect_anomaly("방울토마토", 20.0, float("nan"), 450.0),
+    ]
+    assert all("error" in x for x in bad_cases), f"차단 실패 케이스 존재: {bad_cases}"
+    np_ok = tools.predict_inside_temp("방울토마토", np.int64(5), np.float32(300.0), np.float64(1.5))
+    assert "predicted_inside_temp" in np_ok, f"numpy 스칼라 오차단: {np_ok}"
+    print(f"[PASS 03] 보안 입력 검증 통과 (비정상 입력 {len(bad_cases)}건 차단 + numpy 스칼라 정상 허용)")
+
+    # 4. OpenAI JSON Schema strict: True + additionalProperties: False 규칙
+    assert len(tools.TOOL_SCHEMAS) == 2
+    for schema in tools.TOOL_SCHEMAS:
+        assert schema["strict"] is True
+        params = schema["parameters"]
+        assert params["additionalProperties"] is False
+        assert set(params["required"]) == set(params["properties"].keys())
+    print("[PASS 04] OpenAI TOOL_SCHEMAS strict: True & additionalProperties: False 통과")
+
+    # 5. run_tool 정상 JSON / 잘못된 JSON / 미등록 도구 안전 처리
+    ok_call = tools.run_tool("predict_inside_temp", '{"crop":"오이","outside_temp":5,"solar_radiation":0,"wind_speed":1}')
+    bad_json = tools.run_tool("predict_inside_temp", "{not-valid-json")
+    bad_name = tools.run_tool("unknown_tool", "{}")
+    assert "predicted_inside_temp" in ok_call
+    assert "error" in bad_json and "error" in bad_name
+    print("[PASS 05] run_tool 정상 실행 및 잘못된 JSON/미등록 툴 예외 방어 통과")
+
+    # 6. docs/ 농촌진흥청 공식 재배 매뉴얼 원본 PDF 2종 자동 수집 및 PDF 헤더 검증
+    manuals = build_vector_store.collect_manual_files()
+    names = [p.name for p in manuals]
+    assert "농업기술길잡이106_토마토.pdf" in names and "농업기술길잡이107_오이.pdf" in names
+    assert all(p.suffix.lower() == ".pdf" and p.read_bytes()[:4] == b"%PDF" for p in manuals)
+    print(f"[PASS 06] docs/ 농촌진흥청 공식 원본 PDF {len(names)}종 수집 및 헤더(%PDF) 검증 통과 -> {names}")
+
+    # 7. agent.run_agent API 키 미설정 시 안전 폴백 & app_pages 반환 키 호환
+    with patch.object(agent, "_get_runtime_env", return_value=("", "gpt-4o-mini", "")):
+        no_key_res = agent.run_agent("평택 오이 온실 괜찮아?")
+    assert {"text", "response_id", "tool_logs", "sources"} == set(no_key_res.keys())
+    assert "OPENAI_API_KEY" in no_key_res["text"]
+    print("[PASS 07] agent.run_agent API 키 미설정 안전 폴백 & 반환 키 통과")
+
+    # 8. agent.run_agent max_rounds 초과 시 강제 요약 생성 & tool_logs 키(name/args/result) 호환
+    class LoopResponses:
+        def __init__(self):
+            self.n = 0
+
+        def create(self, **kwargs):
+            self.n += 1
+            if kwargs.get("tools") == []:
+                return SimpleNamespace(id="resp_summary", output=[], output_text="도구 상한 도달 요약 답변")
+            call = SimpleNamespace(
+                type="function_call",
+                name="predict_inside_temp",
+                call_id=f"call_{self.n}",
+                arguments='{"crop":"방울토마토","outside_temp":4,"solar_radiation":0,"wind_speed":1}',
+            )
+            return SimpleNamespace(id=f"resp_{self.n}", output=[call], output_text="")
+
+    fake_client = SimpleNamespace(responses=LoopResponses())
+    with patch.object(agent, "_get_runtime_env", return_value=("sk-test-fake", "gpt-4o-mini", "")), \
+         patch.object(agent, "OpenAI", return_value=fake_client):
+        loop_res = agent.run_agent("무한 호출 테스트", max_rounds=2)
+    assert len(loop_res["tool_logs"]) == 2
+    assert {"name", "args", "result"} == set(loop_res["tool_logs"][0].keys())
+    assert loop_res["text"] == "도구 상한 도달 요약 답변"
+    print("[PASS 08] agent.run_agent max_rounds 초과 강제 요약 & tool_logs(name/args/result) 호환 통과")
+
+    # 9. agent.run_agent OpenAI API 오류 발생 시 크래시 방지 폴백
+    class FailingResponses:
+        def create(self, **kwargs):
+            raise RuntimeError("simulated network timeout")
+
+    with patch.object(agent, "_get_runtime_env", return_value=("sk-test-fake", "gpt-4o-mini", "")), \
+         patch.object(agent, "OpenAI", return_value=SimpleNamespace(responses=FailingResponses())):
+        err_res = agent.run_agent("오류 테스트")
+    assert "일시적인 오류" in err_res["text"] and err_res["sources"] == []
+    print("[PASS 09] agent.run_agent OpenAI API 예외 안전 폴백 통과")
+
+    # 10. 팀 최신 멀티페이지 구조(app.py, ui_common.py, app_pages/*, pdf_report.py) 호환 확인
+    for rel in [
+        "app.py",
+        "ui_common.py",
+        "pdf_report.py",
+        "app_pages/home.py",
+        "app_pages/forecast.py",
+        "app_pages/monitor.py",
+        "app_pages/chat.py",
+    ]:
+        py_compile.compile(str(PROJECT_ROOT / rel), doraise=True)
+    assert hasattr(tools, "META") and hasattr(tools, "CROPS") and hasattr(tools, "run_tool")
+    assert hasattr(agent, "run_agent") and hasattr(agent, "get_tools")
+    print("[PASS 10] 팀 최신 멀티페이지(app.py·ui_common·app_pages·pdf_report) 문법 및 인터페이스 100% 호환 확인")
+
+    print("============================================================")
+    print("  ✅ ALL 10 TESTS PASSED! (upstream/main 최신 버전 호환 완료)")
+    print("============================================================")
+
+
+if __name__ == "__main__":
+    run_tests()
