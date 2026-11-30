@@ -212,9 +212,27 @@ def page_header(kicker, title, text):
 
 
 @st.cache_data
+def _read_json(path, mtime):
+    """mtime(파일 수정 시각)을 캐시 키에 넣어, 스크립트를 다시 실행해 파일이 바뀌면 새로 읽는다."""
+    with open(path, encoding='utf-8') as f:
+        return json.load(f)
+
+
+def _load_result(path):
+    # 파일이 없을 때는 캐시하지 않음 → 나중에 결과 파일이 생기면 바로 표시됨
+    return _read_json(path, os.path.getmtime(path)) if os.path.exists(path) else None
+
+
 def load_compare():
-    """compare_models.py 실행 결과 (처음 보는 농가 기준 모델 비교표)"""
-    if os.path.exists('model/compare_results.json'):
-        with open('model/compare_results.json', encoding='utf-8') as f:
-            return json.load(f)
-    return None
+    """compare_models.py · mlp_model.py 실행 결과 (처음 보는 농가 기준 모델 비교표)"""
+    return _load_result('model/compare_results.json')
+
+
+def load_impute():
+    """impute_missing.py 실행 결과 (결측치 대체 전/후 비교)"""
+    return _load_result('model/impute_results.json')
+
+
+def load_preprocess():
+    """preprocess_report.py 실행 결과 (전처리 전/후 비교)"""
+    return _load_result('model/preprocess_report.json')
