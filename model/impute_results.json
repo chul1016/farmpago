@@ -1,0 +1,395 @@
+{
+  "variants": {
+    "A": "대체 전 (결측 행 삭제)",
+    "B": "짧은 공백 보간 (3시간 이하)",
+    "C": "보간 + 풍속 중앙값 대체",
+    "D": "C + 2025 겨울 타 지역 데이터"
+  },
+  "interp_limit_hours": 3,
+  "total_rows": 360421,
+  "missing_table": [
+    {
+      "컬럼": "외부온도",
+      "결측(대체 전)": 70447,
+      "결측률(대체 전)": 19.5,
+      "보간으로 채움": 43,
+      "중앙값으로 채움": 0,
+      "결측(대체 후)": 70404,
+      "결측률(대체 후)": 19.5
+    },
+    {
+      "컬럼": "일사량_외부",
+      "결측(대체 전)": 130844,
+      "결측률(대체 전)": 36.3,
+      "보간으로 채움": 94,
+      "중앙값으로 채움": 0,
+      "결측(대체 후)": 130750,
+      "결측률(대체 후)": 36.3
+    },
+    {
+      "컬럼": "풍속_외부",
+      "결측(대체 전)": 124729,
+      "결측률(대체 전)": 34.6,
+      "보간으로 채움": 1163,
+      "중앙값으로 채움": 123566,
+      "결측(대체 후)": 0,
+      "결측률(대체 후)": 0.0
+    },
+    {
+      "컬럼": "온도_내부",
+      "결측(대체 전)": 4958,
+      "결측률(대체 전)": 1.4,
+      "보간으로 채움": 0,
+      "중앙값으로 채움": 0,
+      "결측(대체 후)": 4958,
+      "결측률(대체 후)": 1.4
+    }
+  ],
+  "usable_table": [
+    {
+      "단계": "대체 전 (결측 행 삭제)",
+      "학습 가능 행": 175237,
+      "전체 대비(%)": 48.6,
+      "농가 수": 36,
+      "대체값이 들어간 행": 0
+    },
+    {
+      "단계": "짧은 공백 보간 (3시간 이하)",
+      "학습 가능 행": 176435,
+      "전체 대비(%)": 49.0,
+      "농가 수": 36,
+      "대체값이 들어간 행": 1198
+    },
+    {
+      "단계": "보간 + 풍속 중앙값 대체",
+      "학습 가능 행": 189681,
+      "전체 대비(%)": 52.6,
+      "농가 수": 37,
+      "대체값이 들어간 행": 14444
+    },
+    {
+      "단계": "C + 2025 겨울 타 지역 데이터",
+      "학습 가능 행": 206374,
+      "전체 대비(%)": NaN,
+      "농가 수": 37,
+      "대체값이 들어간 행": 14444
+    }
+  ],
+  "region_info": {
+    "raw_rows": 32182,
+    "crop_rows": 17062,
+    "clean_rows": 16693,
+    "min_outside_temp": 0.01
+  },
+  "eval_note": "대체한 행은 학습에만 사용, 평가는 원래 결측이 없던 실제 행만 (평가 농가 9곳·5겹 묶음은 기존과 동일)",
+  "results": {
+    "A": {
+      "선형회귀": {
+        "random_split": {
+          "r2": 0.756,
+          "mae": 2.42,
+          "seconds": 0.0
+        },
+        "farm_split": {
+          "r2": 0.719,
+          "mae": 2.28,
+          "seconds": 0.0
+        },
+        "farm_cv5_r2_mean": 0.732,
+        "farm_cv5_r2_std": 0.051,
+        "train_rows": 175237
+      },
+      "KNN": {
+        "random_split": {
+          "r2": 0.839,
+          "mae": 1.85,
+          "seconds": 0.9
+        },
+        "farm_split": {
+          "r2": 0.763,
+          "mae": 1.96,
+          "seconds": 0.6
+        },
+        "farm_cv5_r2_mean": 0.776,
+        "farm_cv5_r2_std": 0.041,
+        "train_rows": 175237
+      },
+      "랜덤포레스트": {
+        "random_split": {
+          "r2": 0.86,
+          "mae": 1.7,
+          "seconds": 3.4
+        },
+        "farm_split": {
+          "r2": 0.766,
+          "mae": 1.9,
+          "seconds": 3.3
+        },
+        "farm_cv5_r2_mean": 0.79,
+        "farm_cv5_r2_std": 0.041,
+        "train_rows": 175237
+      },
+      "랜덤포레스트(단조 제약)": {
+        "random_split": {
+          "r2": 0.83,
+          "mae": 1.88,
+          "seconds": 4.6
+        },
+        "farm_split": {
+          "r2": 0.758,
+          "mae": 1.95,
+          "seconds": 3.4
+        },
+        "farm_cv5_r2_mean": 0.792,
+        "farm_cv5_r2_std": 0.031,
+        "train_rows": 175237
+      },
+      "MLP": {
+        "random_split": {
+          "r2": 0.841,
+          "mae": 1.85,
+          "seconds": 30.3
+        },
+        "farm_split": {
+          "r2": 0.776,
+          "mae": 1.87,
+          "seconds": 26.1
+        },
+        "farm_cv5_r2_mean": 0.781,
+        "farm_cv5_r2_std": 0.074,
+        "train_rows": 175237
+      }
+    },
+    "B": {
+      "선형회귀": {
+        "random_split": {
+          "r2": 0.757,
+          "mae": 2.42,
+          "seconds": 0.0
+        },
+        "farm_split": {
+          "r2": 0.719,
+          "mae": 2.27,
+          "seconds": 0.0
+        },
+        "farm_cv5_r2_mean": 0.732,
+        "farm_cv5_r2_std": 0.051,
+        "train_rows": 176435
+      },
+      "KNN": {
+        "random_split": {
+          "r2": 0.837,
+          "mae": 1.86,
+          "seconds": 0.7
+        },
+        "farm_split": {
+          "r2": 0.763,
+          "mae": 1.96,
+          "seconds": 0.7
+        },
+        "farm_cv5_r2_mean": 0.776,
+        "farm_cv5_r2_std": 0.041,
+        "train_rows": 176435
+      },
+      "랜덤포레스트": {
+        "random_split": {
+          "r2": 0.857,
+          "mae": 1.72,
+          "seconds": 3.1
+        },
+        "farm_split": {
+          "r2": 0.766,
+          "mae": 1.9,
+          "seconds": 2.9
+        },
+        "farm_cv5_r2_mean": 0.79,
+        "farm_cv5_r2_std": 0.041,
+        "train_rows": 176435
+      },
+      "랜덤포레스트(단조 제약)": {
+        "random_split": {
+          "r2": 0.828,
+          "mae": 1.89,
+          "seconds": 4.4
+        },
+        "farm_split": {
+          "r2": 0.758,
+          "mae": 1.95,
+          "seconds": 3.6
+        },
+        "farm_cv5_r2_mean": 0.792,
+        "farm_cv5_r2_std": 0.03,
+        "train_rows": 176435
+      },
+      "MLP": {
+        "random_split": {
+          "r2": 0.839,
+          "mae": 1.86,
+          "seconds": 34.3
+        },
+        "farm_split": {
+          "r2": 0.774,
+          "mae": 1.88,
+          "seconds": 17.6
+        },
+        "farm_cv5_r2_mean": 0.772,
+        "farm_cv5_r2_std": 0.077,
+        "train_rows": 176435
+      }
+    },
+    "C": {
+      "선형회귀": {
+        "random_split": {
+          "r2": 0.749,
+          "mae": 2.46,
+          "seconds": 0.0
+        },
+        "farm_split": {
+          "r2": 0.711,
+          "mae": 2.32,
+          "seconds": 0.1
+        },
+        "farm_cv5_r2_mean": 0.733,
+        "farm_cv5_r2_std": 0.05,
+        "train_rows": 189681
+      },
+      "KNN": {
+        "random_split": {
+          "r2": 0.834,
+          "mae": 1.88,
+          "seconds": 0.9
+        },
+        "farm_split": {
+          "r2": 0.762,
+          "mae": 1.97,
+          "seconds": 0.8
+        },
+        "farm_cv5_r2_mean": 0.775,
+        "farm_cv5_r2_std": 0.041,
+        "train_rows": 189681
+      },
+      "랜덤포레스트": {
+        "random_split": {
+          "r2": 0.855,
+          "mae": 1.73,
+          "seconds": 4.0
+        },
+        "farm_split": {
+          "r2": 0.764,
+          "mae": 1.9,
+          "seconds": 3.6
+        },
+        "farm_cv5_r2_mean": 0.791,
+        "farm_cv5_r2_std": 0.042,
+        "train_rows": 189681
+      },
+      "랜덤포레스트(단조 제약)": {
+        "random_split": {
+          "r2": 0.824,
+          "mae": 1.92,
+          "seconds": 4.3
+        },
+        "farm_split": {
+          "r2": 0.748,
+          "mae": 1.99,
+          "seconds": 3.6
+        },
+        "farm_cv5_r2_mean": 0.791,
+        "farm_cv5_r2_std": 0.03,
+        "train_rows": 189681
+      },
+      "MLP": {
+        "random_split": {
+          "r2": 0.832,
+          "mae": 1.9,
+          "seconds": 13.5
+        },
+        "farm_split": {
+          "r2": 0.779,
+          "mae": 1.87,
+          "seconds": 18.0
+        },
+        "farm_cv5_r2_mean": 0.79,
+        "farm_cv5_r2_std": 0.053,
+        "train_rows": 189681
+      }
+    },
+    "D": {
+      "선형회귀": {
+        "random_split": {
+          "r2": 0.746,
+          "mae": 2.46,
+          "seconds": 0.0
+        },
+        "farm_split": {
+          "r2": 0.713,
+          "mae": 2.3,
+          "seconds": 0.0
+        },
+        "farm_cv5_r2_mean": 0.728,
+        "farm_cv5_r2_std": 0.051,
+        "train_rows": 206374
+      },
+      "KNN": {
+        "random_split": {
+          "r2": 0.823,
+          "mae": 1.94,
+          "seconds": 0.6
+        },
+        "farm_split": {
+          "r2": 0.748,
+          "mae": 2.03,
+          "seconds": 0.6
+        },
+        "farm_cv5_r2_mean": 0.759,
+        "farm_cv5_r2_std": 0.04,
+        "train_rows": 206374
+      },
+      "랜덤포레스트": {
+        "random_split": {
+          "r2": 0.848,
+          "mae": 1.77,
+          "seconds": 3.5
+        },
+        "farm_split": {
+          "r2": 0.75,
+          "mae": 1.97,
+          "seconds": 3.4
+        },
+        "farm_cv5_r2_mean": 0.777,
+        "farm_cv5_r2_std": 0.044,
+        "train_rows": 206374
+      },
+      "랜덤포레스트(단조 제약)": {
+        "random_split": {
+          "r2": 0.819,
+          "mae": 1.94,
+          "seconds": 3.8
+        },
+        "farm_split": {
+          "r2": 0.74,
+          "mae": 2.03,
+          "seconds": 3.4
+        },
+        "farm_cv5_r2_mean": 0.784,
+        "farm_cv5_r2_std": 0.033,
+        "train_rows": 206374
+      },
+      "MLP": {
+        "random_split": {
+          "r2": 0.824,
+          "mae": 1.94,
+          "seconds": 24.2
+        },
+        "farm_split": {
+          "r2": 0.767,
+          "mae": 1.93,
+          "seconds": 40.1
+        },
+        "farm_cv5_r2_mean": 0.789,
+        "farm_cv5_r2_std": 0.041,
+        "train_rows": 206374
+      }
+    }
+  }
+}
