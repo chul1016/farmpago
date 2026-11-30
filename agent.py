@@ -17,7 +17,7 @@ from tools import TOOL_SCHEMAS, run_tool
 PROJECT_ROOT = Path(__file__).resolve().parent
 load_dotenv(PROJECT_ROOT / ".env", override=True)  # .env 의 OPENAI_API_KEY, VECTOR_STORE_ID 주입
 
-MODEL = os.getenv("OPENAI_MODEL", "gpt-4o-mini")
+MODEL = os.getenv("OPENAI_MODEL", "gpt-5.4-mini")
 VECTOR_STORE_ID = os.getenv("VECTOR_STORE_ID")
 
 INSTRUCTIONS = """
@@ -44,11 +44,24 @@ INSTRUCTIONS = """
 """.strip()
 
 
+PLACEHOLDER_API_PREFIXES = ("sk-your-", "sk-여기에")
+
+
+def _is_valid_api_key(api_key: str) -> bool:
+    key = (api_key or "").strip()
+    return bool(key) and not key.startswith(PLACEHOLDER_API_PREFIXES)
+
+
+def _is_valid_vector_store_id(vs_id: str) -> bool:
+    vid = (vs_id or "").strip()
+    return bool(vid) and not vid.startswith("vs_your-")
+
+
 def _get_runtime_env():
     """최신 .env 값을 반영해 api_key, model, vector_store_id를 읽습니다."""
     load_dotenv(PROJECT_ROOT / ".env", override=True)
     api_key = os.getenv("OPENAI_API_KEY", "").strip()
-    model = os.getenv("OPENAI_MODEL", MODEL or "gpt-4o-mini").strip() or "gpt-4o-mini"
+    model = os.getenv("OPENAI_MODEL", MODEL or "gpt-5.4-mini").strip() or "gpt-5.4-mini"
     vs_id = (os.getenv("VECTOR_STORE_ID") or VECTOR_STORE_ID or "").strip()
     return api_key, model, vs_id
 
@@ -61,7 +74,7 @@ def get_tools(vector_store_id=None):
         if vector_store_id is not None
         else (os.getenv("VECTOR_STORE_ID") or VECTOR_STORE_ID or "")
     ).strip()
-    if vs_id and not vs_id.startswith("vs_your-"):
+    if _is_valid_vector_store_id(vs_id):
         tools.append({"type": "file_search", "vector_store_ids": [vs_id]})
     return tools
 
@@ -103,7 +116,7 @@ def run_agent(user_message, previous_response_id=None, max_rounds=6):
        'tool_logs': [{'name', 'args', 'result'}], 'sources': [{'title', 'url'}]}
     """
     api_key, model, vs_id = _get_runtime_env()
-    if not api_key or api_key.startswith("sk-your-"):
+    if not _is_valid_api_key(api_key):
         return {
             "text": (
                 "OpenAI API 키(`.env`의 `OPENAI_API_KEY`)가 아직 설정되지 않았습니다.\n"
@@ -180,6 +193,7 @@ def run_agent(user_message, previous_response_id=None, max_rounds=6):
 
         if remaining_calls or not final_text:
             summary_prompt = (
+                f"사용자 질문: {user_message}\n\n"
                 f"도구 호출 상한({max_rounds}회)에 도달했습니다. "
                 "더 이상 도구를 호출하지 말고 지금까지 수집한 아래 도구 실행 결과만으로 "
                 "농부에게 간결하고 정확하게 최종 답변을 정리해 주세요.\n"

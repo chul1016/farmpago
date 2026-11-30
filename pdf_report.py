@@ -1,5 +1,5 @@
 """
-Farm'ACO(팜파고) - 예보 리포트 PDF 만들기
+FarmPAGO(팜파고) - 예보 리포트 PDF 만들기
 reportlab(PDF) + matplotlib(차트 이미지, 수업에서 쓴 시각화 도구)
 한글 폰트: Windows 기본 '맑은 고딕'을 PC에서 읽어 쓴다 (폰트 파일을 프로젝트에 넣지 않음)
 """
@@ -82,10 +82,10 @@ def make_pdf(report, cases, persona, source, agent_text=None):
     crop, night, day, inp = report['crop'], report['night'], report['day'], report['inputs']
     buf = io.BytesIO()
     doc = SimpleDocTemplate(buf, pagesize=A4, leftMargin=18 * mm, rightMargin=18 * mm, topMargin=16 * mm, bottomMargin=16 * mm,
-                            title="Farm'ACO 온실 예보 리포트")
+                            title="FarmPAGO 온실 예보 리포트")
     W = A4[0] - 36 * mm
     story = [
-        Paragraph("Farm'ACO 온실 예보 리포트", S_TITLE),
+        Paragraph("FarmPAGO 온실 예보 리포트", S_TITLE),
         Paragraph(f'작물: {crop} · 생성: {datetime.now():%Y-%m-%d %H:%M} · 경기도 스마트팜 실측 데이터 기반', S_SMALL),
         Spacer(1, 6),
 

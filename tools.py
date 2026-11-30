@@ -5,13 +5,15 @@ GPT가 Function Calling으로 호출하는 함수들과 JSON Schema 명세
 import json
 import math
 import numbers
+from pathlib import Path
 import numpy as np
 import pandas as pd
 import joblib
 
-TEMP_MODEL = joblib.load('model/temp_model.pkl')
-ANOMALY_MODELS = joblib.load('model/anomaly_models.pkl')
-with open('model/meta.json', encoding='utf-8') as f:
+PROJECT_ROOT = Path(__file__).resolve().parent
+TEMP_MODEL = joblib.load(PROJECT_ROOT / 'model' / 'temp_model.pkl')
+ANOMALY_MODELS = joblib.load(PROJECT_ROOT / 'model' / 'anomaly_models.pkl')
+with open(PROJECT_ROOT / 'model' / 'meta.json', encoding='utf-8') as f:
     META = json.load(f)
 
 CROPS = META['crops']

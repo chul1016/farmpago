@@ -44,7 +44,7 @@ def build_vector_store(
     """재배 매뉴얼을 업로드해 OpenAI file_search 벡터스토어를 구축합니다."""
     load_dotenv(PROJECT_ROOT / ".env", override=True)
     api_key = os.getenv("OPENAI_API_KEY", "").strip()
-    if not api_key or api_key.startswith("sk-your-"):
+    if not api_key or api_key.startswith(("sk-your-", "sk-여기에")):
         raise SystemExit(".env 파일에 실제 OPENAI_API_KEY를 입력한 뒤 실행해 주세요.")
 
     files = collect_manual_files(docs_dir)
@@ -77,7 +77,7 @@ def build_vector_store(
     # 3단계: file_search 단독 검색 검증
     if run_smoke_test:
         print("[3/3] file_search 단독 검색 검증 중...")
-        model_name = os.getenv("OPENAI_MODEL", "gpt-4o-mini").strip() or "gpt-4o-mini"
+        model_name = os.getenv("OPENAI_MODEL", "gpt-5.4-mini").strip() or "gpt-5.4-mini"
         resp = client.responses.create(
             model=model_name,
             input="방울토마토 온실이 내일 새벽 11도로 떨어질 예정이야. 매뉴얼 기준 적정 온도와 오늘 저녁 사전 대비 할 일을 알려줘.",

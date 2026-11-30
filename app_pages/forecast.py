@@ -3,7 +3,9 @@ import json
 import streamlit as st
 
 from tools import CROPS
-from ui_common import (HAS_KEY, SKY_SOLAR, page_header, desc, step_bar, build_report, render_report, make_persona)
+from ui_common import (has_valid_api_key, SKY_SOLAR, page_header, desc, step_bar, build_report, render_report, make_persona)
+
+HAS_KEY = has_valid_api_key()
 
 page_header('Forecast', '온실 예보',
             '내일 날씨를 넣으면 새벽과 한낮의 온실 내부 온도, 위험 등급, 대응 방법을 알려 드립니다.')
@@ -77,7 +79,13 @@ elif st.session_state.step == 2:
                 st.error(f'AI 호출 중 오류가 발생했어요: {e}')
                 st.session_state.step = 1
                 st.stop()
-            preds = [log for log in out['tool_logs'] if log['name'] == 'predict_inside_temp']
+            preds = [
+                log for log in out['tool_logs']
+                if log.get('name') == 'predict_inside_temp'
+                and isinstance(log.get('args'), dict)
+                and {'outside_temp', 'solar_radiation', 'wind_speed'}.issubset(log['args'])
+                and 'error' not in (log.get('result') or {})
+            ]
             if len(preds) >= 2:
                 preds.sort(key=lambda l: l['args']['solar_radiation'])
                 n_args, d_args = preds[0]['args'], preds[-1]['args']
@@ -107,16 +115,19 @@ else:
     if st.session_state.report:
         cases = render_report(st.session_state.report)
 
-        # ── 리포트 PDF 저장 (누르면 바로 다운로드)
-        from pdf_report import make_pdf
+        # ── 리포트 PDF 저장 (누르면 바로 다운로드; 패키지/폰트 환경 문제 시에도 화면 유지)
         source = '직접 입력' if st.session_state.mode == 'manual' else 'AI 웹 검색 (확인 필요)'
-        pdf = make_pdf(st.session_state.report, cases, make_persona(st.session_state.report), source,
-                       agent_text=out['text'] if out else None)
-        with st.container(border=True):
-            st.markdown('##### 리포트를 PDF로 저장하시겠습니까?')
-            st.caption('입력 날씨와 출처, 예측 범위, 실제 농가 기록, 할 일, 한계와 데이터 출처가 A4로 정리됩니다.')
-            st.download_button('PDF로 저장', data=pdf, file_name=f"Farmaco_예보리포트_{st.session_state.report['crop']}.pdf",
-                               mime='application/pdf', type='primary', icon=':material/download:', key='pdf_save')
+        try:
+            from pdf_report import make_pdf
+            pdf = make_pdf(st.session_state.report, cases, make_persona(st.session_state.report), source,
+                           agent_text=out['text'] if out else None)
+            with st.container(border=True):
+                st.markdown('##### 리포트를 PDF로 저장하시겠습니까?')
+                st.caption('입력 날씨와 출처, 예측 범위, 실제 농가 기록, 할 일, 한계와 데이터 출처가 A4로 정리됩니다.')
+                st.download_button('PDF로 저장', data=pdf, file_name=f"FarmPAGO_예보리포트_{st.session_state.report['crop']}.pdf",
+                                   mime='application/pdf', type='primary', icon=':material/download:', key='pdf_save')
+        except Exception as e:
+            st.info(f'PDF 저장 기능을 준비할 수 없습니다. (`pip install reportlab` 확인 필요 · {type(e).__name__})')
     elif out:
         st.info('AI가 예측 도구를 두 번 호출하지 않았거나 예보 숫자가 허용 범위 밖이라 차트는 생략했어요. '
                 '위 코멘트를 참고해 주세요.')

@@ -1,8 +1,9 @@
 """AI 상담 페이지: GPT가 예측·진단 도구를 스스로 골라 호출하는 챗봇 (Function Calling 시연)"""
-import os
 import streamlit as st
 
-from ui_common import HAS_KEY, html, page_header
+from ui_common import has_valid_api_key, has_valid_vector_store, html, page_header
+
+HAS_KEY = has_valid_api_key()
 
 page_header('AI assistant', 'AI 상담',
             '질문하면 AI가 온도 예측 모델, 이상 환경 진단, 날씨 검색 중 필요한 것을 골라 근거와 함께 답합니다.')
@@ -40,13 +41,12 @@ chat_col, side_col = st.columns([2.3, 1], gap='large')
 with side_col:
     status = ('<span class="dot on"></span>상담 가능' if HAS_KEY
               else '<span class="dot"></span>API 키 없음 · 상담 꺼짐')
-    vs_id = os.getenv('VECTOR_STORE_ID', '').strip()
-    has_vs = bool(vs_id) and not vs_id.startswith('vs_your-')
+    has_vs = has_valid_vector_store()
     manual_cap = ('<div class="cap"><b>재배 매뉴얼 검색</b><span>농진청 매뉴얼 2종</span></div>'
                   if has_vs else '<div class="cap off"><b>재배 매뉴얼 검색</b><span>준비 중</span></div>')
     html('<div class="side">',
          '<div class="side-label">Assistant</div>',
-         '<div class="side-name">Farm&#39;ACO AI 코치</div>',
+         '<div class="side-name">FarmPAGO AI 코치</div>',
          f'<div class="side-status">{status}</div>',
          '<div class="side-label" style="margin-top:22px">이렇게 답합니다</div>',
          '<div class="cap"><b>온실 내부 온도 예측</b><span>랜덤포레스트 모델</span></div>',
@@ -67,7 +67,7 @@ with chat_col:
     with box:
         # 첫 인사 (화면 표시용, API 대화 기록에는 넣지 않음)
         with st.chat_message('assistant', avatar=AVATAR['assistant']):
-            st.markdown("안녕하세요, **Farm'ACO AI 코치**입니다. "
+            st.markdown('안녕하세요, **FarmPAGO AI 코치**입니다. '
                         '지역과 작물을 알려 주시면 내일 날씨를 찾아 '
                         '온실 안 온도를 예측해 드리고, 지금 습도·CO2 값을 알려 주시면 평소와 다른지 확인해 드려요.')
         for m in st.session_state.messages:
