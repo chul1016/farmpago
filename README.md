@@ -9,7 +9,7 @@ farmaco/
 ├── data/smartfarm.csv        # 원본: 경기도_스마트팜 농가 수집 데이터 (공공데이터포털)
 ├── data/sample_series.csv    # 모니터링 재생용 실제 농가 7일 기록 (train_models.py가 생성)
 ├── data/diag_extra.csv       # 딸기·파프리카 이상 환경 진단 검증용 데이터
-├── docs/                     # file_search용 농촌진흥청 재배 매뉴얼 PDF 2종 (토마토·오이)
+├── docs/                     # file_search용 농촌진흥청 재배 매뉴얼 PDF 4종 (토마토·오이·딸기·파프리카)
 ├── model/                    # 학습된 모델(.pkl) + 리포트용 통계(meta.json) + 비교 결과
 ├── train_models.py           # 전처리 + 모델 2개 학습 + 저장
 ├── compare_models.py         # 온도 예측 모델 비교 (선형회귀·KNN·MLP 딥러닝·랜덤포레스트·단조 제약, MAE/RMSE/R²)
@@ -21,7 +21,7 @@ farmaco/
 ├── agent.py                  # Responses API Function Calling 루프 (web_search, file_search)
 ├── build_vector_store.py     # 재배 매뉴얼 → 벡터스토어 생성
 ├── test_api.py               # OpenAI Responses API 단독 연결 테스트
-├── tests/test_agent_tools.py # 에이전트·커스텀 툴·file_search·PDF·모델 비교 12종 자동 검증 테스트
+├── tests/test_agent_tools.py # 에이전트·커스텀 툴·file_search·PDF·모델 비교 13종 자동 검증 테스트
 ├── report/                   # 기술 정리 PDF + 전처리 전·후 비교 그래프(figures/)
 ├── pdf_report.py             # 예보 리포트 A4 PDF 생성 (reportlab + matplotlib)
 ├── app.py                    # Streamlit 진입 파일 (상단 메뉴 · 공통 스타일 · 푸터)
@@ -45,7 +45,7 @@ API 키가 없어도 **직접 입력 예보, 리포트, 실제 농가 모니터�
 |---|---|
 | OpenAI API | `agent.py` `client.responses.create()` |
 | web_search | `agent.py` `get_tools()` → 내일 날씨 예보 검색 |
-| file_search | `agent.py` `get_tools()` + `build_vector_store.py` → `docs/` 농촌진흥청 농업기술길잡이 토마토·오이 PDF 2종 포함 |
+| file_search | `agent.py` `get_tools()` + `build_vector_store.py` + `app_pages/forecast.py` → `docs/` 농촌진흥청 농업기술길잡이 4종(토마토·오이·딸기·파프리카) 및 위험 상황별 매뉴얼 대응 연결 |
 | ML 모델 커스텀 툴 | `tools.py` `predict_inside_temp`(RandomForest 회귀), `detect_anomaly`(IsolationForest) |
 | Streamlit UI | `app.py` 상단 메뉴 + `app_pages/` 홈 · 온실 예보 · 실측 모니터링 · AI 상담 |
 

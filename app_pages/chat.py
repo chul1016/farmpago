@@ -1,9 +1,11 @@
 """AI 상담 페이지: GPT가 예측·진단 도구를 스스로 골라 호출하는 챗봇 (Function Calling 시연)"""
 import streamlit as st
 
+from build_vector_store import collect_manual_files
 from ui_common import has_valid_api_key, has_valid_vector_store, html, page_header
 
 HAS_KEY = has_valid_api_key()
+MANUAL_COUNT = len(collect_manual_files())
 
 page_header('AI assistant', 'AI 상담',
             '질문하면 AI가 온도 예측 모델, 이상 환경 진단, 날씨 검색 중 필요한 것을 골라 근거와 함께 답합니다.')
@@ -16,7 +18,8 @@ if 'messages' not in st.session_state:
 TOOL_NAMES = {'predict_inside_temp': '온도 예측 모델', 'detect_anomaly': '이상 환경 진단'}
 EXAMPLES = ['평택 방울토마토인데 내일 한파 오면 온실 몇 도까지 떨어져?',
             '오이 온실인데 지금 습도 95%, CO2 900ppm이면 괜찮아?',
-            '완숙토마토 겨울철 야간 적정 온도랑 보온 방법 알려줘']
+            '완숙토마토 겨울철 야간 적정 온도랑 보온 방법 알려줘',
+            '딸기·파프리카 겨울철 저온 피해 예방 방법 매뉴얼 기준으로 알려줘']
 AVATAR = {'assistant': ':material/eco:', 'user': ':material/person:'}
 
 def show_tools(m):
@@ -42,8 +45,8 @@ with side_col:
     status = ('<span class="dot on"></span>상담 가능' if HAS_KEY
               else '<span class="dot"></span>API 키 없음 · 상담 꺼짐')
     has_vs = has_valid_vector_store()
-    manual_cap = ('<div class="cap"><b>재배 매뉴얼 검색</b><span>농진청 매뉴얼 2종</span></div>'
-                  if has_vs else '<div class="cap off"><b>재배 매뉴얼 검색</b><span>준비 중</span></div>')
+    manual_cap = (f'<div class="cap"><b>재배 매뉴얼 검색</b><span>농진청 매뉴얼 {MANUAL_COUNT}종</span></div>'
+                  if has_vs and MANUAL_COUNT else '<div class="cap off"><b>재배 매뉴얼 검색</b><span>준비 중</span></div>')
     html('<div class="side">',
          '<div class="side-label">Assistant</div>',
          '<div class="side-name">FarmPAGO AI 코치</div>',

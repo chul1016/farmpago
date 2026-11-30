@@ -28,7 +28,7 @@ import tools
 
 def run_tests() -> None:
     print("============================================================")
-    print("  FarmPAGO(팜파고) 최신 규격 · 보안 · 모델 · PDF 12종 자동 검증")
+    print("  FarmPAGO(팜파고) 최신 규격 · 보안 · 모델 · 매뉴얼 13종 자동 검증")
     print("============================================================")
 
     # 1. predict_inside_temp 정상 예측 + 밤전용 기준(reference_basis) + 혹한 caution + 트리 기여도 합계
@@ -87,10 +87,16 @@ def run_tests() -> None:
     assert "error" in bad_json and "error" in bad_name
     print("[PASS 05] run_tool 정상 실행 및 잘못된 JSON/미등록 툴 예외 방어 통과")
 
-    # 6. docs/ 농촌진흥청 공식 재배 매뉴얼 원본 PDF 2종 자동 수집 및 PDF 헤더 검증
+    # 6. docs/ 농촌진흥청 공식 재배 매뉴얼 원본 PDF 4종(토마토·오이·딸기·파프리카) 자동 수집 및 PDF 헤더 검증
     manuals = build_vector_store.collect_manual_files()
     names = [p.name for p in manuals]
-    assert "농업기술길잡이106_토마토.pdf" in names and "농업기술길잡이107_오이.pdf" in names
+    expected_manuals = {
+        "농업기술길잡이040_딸기.pdf",
+        "농업기술길잡이106_토마토.pdf",
+        "농업기술길잡이107_오이.pdf",
+        "농업기술길잡이124_파프리카.pdf",
+    }
+    assert expected_manuals.issubset(set(names)), f"매뉴얼 누락: {expected_manuals - set(names)}"
     assert all(p.suffix.lower() == ".pdf" and p.read_bytes()[:4] == b"%PDF" for p in manuals)
     print(f"[PASS 06] docs/ 농촌진흥청 공식 원본 PDF {len(names)}종 수집 및 헤더(%PDF) 검증 통과 -> {names}")
 
@@ -181,8 +187,13 @@ def run_tests() -> None:
     assert comp["best_model"] == "랜덤포레스트(단조 제약)"
     print(f"[PASS 12] compare_results.json 모델 {len(comp['results'])}종(MLP 포함) & MAE/RMSE/R² 지표 검증 통과")
 
+    # 13. 위험 상황별 매뉴얼 대응 질문 생성(agent.build_risk_manual_prompt) 검증
+    risk_prompt = agent.build_risk_manual_prompt(rep)
+    assert "오이" in risk_prompt and rep["night"]["level"] in risk_prompt and "file_search" in risk_prompt
+    print("[PASS 13] 위험 상황별 농진청 매뉴얼 대응 질문 생성(build_risk_manual_prompt) 통과")
+
     print("============================================================")
-    print("  ✅ ALL 12 TESTS PASSED! (FarmPAGO 최신 버전 호환 완료)")
+    print("  ✅ ALL 13 TESTS PASSED! (FarmPAGO 최신 버전 호환 완료)")
     print("============================================================")
 
 
