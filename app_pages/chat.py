@@ -1,4 +1,5 @@
 """AI 상담 페이지: GPT가 예측·진단 도구를 스스로 골라 호출하는 챗봇 (Function Calling 시연)"""
+import os
 import streamlit as st
 
 from ui_common import HAS_KEY, html, page_header
@@ -39,6 +40,10 @@ chat_col, side_col = st.columns([2.3, 1], gap='large')
 with side_col:
     status = ('<span class="dot on"></span>상담 가능' if HAS_KEY
               else '<span class="dot"></span>API 키 없음 · 상담 꺼짐')
+    vs_id = os.getenv('VECTOR_STORE_ID', '').strip()
+    has_vs = bool(vs_id) and not vs_id.startswith('vs_your-')
+    manual_cap = ('<div class="cap"><b>재배 매뉴얼 검색</b><span>농진청 매뉴얼 2종</span></div>'
+                  if has_vs else '<div class="cap off"><b>재배 매뉴얼 검색</b><span>준비 중</span></div>')
     html('<div class="side">',
          '<div class="side-label">Assistant</div>',
          '<div class="side-name">Farm&#39;ACO AI 코치</div>',
@@ -47,7 +52,7 @@ with side_col:
          '<div class="cap"><b>온실 내부 온도 예측</b><span>랜덤포레스트 모델</span></div>',
          '<div class="cap"><b>이상 환경 진단</b><span>IsolationForest 모델</span></div>',
          '<div class="cap"><b>날씨 예보 검색</b><span>웹 검색</span></div>',
-         '<div class="cap off"><b>재배 매뉴얼 검색</b><span>준비 중</span></div>',
+         manual_cap,
          '<div class="side-label" style="margin-top:22px">추천 질문</div></div>')
     for i, ex in enumerate(EXAMPLES):
         if st.button(ex, width='stretch', disabled=not HAS_KEY, key=f'ex_{i}'):
