@@ -1,8 +1,10 @@
 """
-Farm'ACO(팜파고) - ML 커스텀 툴
+FarmPAGO(팜파고) - ML 커스텀 툴
 GPT가 Function Calling으로 호출하는 함수들과 JSON Schema 명세
 """
 import json
+import math
+import numbers
 import numpy as np
 import pandas as pd
 import joblib
@@ -28,11 +30,15 @@ VALID_RANGE = {
 
 
 def _check_range(values):
-    """values: {항목명: 값}. 범위를 벗어난 항목이 있으면 오류 문장, 없으면 None을 돌려준다."""
+    """values: {항목명: 값}. bool/NaN/비숫자 및 범위 밖 항목이 있으면 오류 문장, 없으면 None을 돌려준다."""
     errors = []
     for name, value in values.items():
+        if isinstance(value, (bool, np.bool_)) or not isinstance(value, numbers.Real) or not math.isfinite(float(value)):
+            errors.append(f'{name} 값({value!r})이 유효한 숫자가 아닙니다.')
+            continue
+        num_val = float(value)
         low, high = VALID_RANGE[name]
-        if not low <= value <= high:
+        if not low <= num_val <= high:
             errors.append(f'{name} {value}은(는) 허용 범위({low}~{high}) 밖입니다.')
     return ' '.join(errors) if errors else None
 
@@ -191,9 +197,20 @@ TOOL_FUNCTIONS = {
 
 
 def run_tool(name, arguments_json):
-    """GPT가 보낸 function_call을 실제 파이썬 함수로 실행 (arguments는 JSON 문자열 → json.loads)"""
-    args = json.loads(arguments_json)
+    """GPT가 보낸 function_call을 실제 파이썬 함수로 실행 (JSON/인자 예외 안전 방어)."""
     func = TOOL_FUNCTIONS.get(name)
     if func is None:
         return {'error': f'알 수 없는 도구: {name}'}
-    return func(**args)
+    if isinstance(arguments_json, dict):
+        args = arguments_json
+    else:
+        try:
+            args = json.loads(arguments_json) if arguments_json else {}
+        except (TypeError, json.JSONDecodeError) as exc:
+            return {'error': f'도구 인자 JSON 파싱 실패: {exc}'}
+        if not isinstance(args, dict):
+            return {'error': '도구 인자는 JSON 객체(dict) 형식이어야 합니다.'}
+    try:
+        return func(**args)
+    except Exception as exc:
+        return {'error': f'도구 실행 중 오류 발생: {exc}'}
