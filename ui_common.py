@@ -245,12 +245,3 @@ def load_compare():
     """compare_models.py · mlp_model.py 실행 결과 (처음 보는 농가 기준 모델 비교표)"""
     return _load_result(PROJECT_ROOT / 'model' / 'compare_results.json')
 
-
-def load_impute():
-    """impute_missing.py 실행 결과 (결측치 대체 전/후 비교)"""
-    return _load_result(PROJECT_ROOT / 'model' / 'impute_results.json')
-
-
-def load_preprocess():
-    """preprocess_report.py 실행 결과 (전처리 전/후 비교)"""
-    return _load_result(PROJECT_ROOT / 'model' / 'preprocess_report.json')
