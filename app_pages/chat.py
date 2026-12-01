@@ -15,7 +15,8 @@ if 'messages' not in st.session_state:
     st.session_state.messages = []
     st.session_state.prev_id = None
 
-TOOL_NAMES = {'predict_inside_temp': '온도 예측 모델', 'detect_anomaly': '이상 환경 진단'}
+TOOL_NAMES = {'predict_inside_temp': '온도 예측 모델', 'detect_anomaly': '이상 환경 진단',
+              'compare_to_optimal': '매뉴얼 기준 비교', 'web_search': '날씨 검색', 'file_search': '재배 매뉴얼 검색'}
 AVATAR = {'assistant': ':material/eco:', 'user': ':material/person:'}
 
 def show_tools(m):
