@@ -69,16 +69,20 @@ def load_samples():
 # ─────────────────────────────────────────
 # 리포트 계산: 새벽(최저기온, 일사 0) / 한낮(최고기온, 하늘상태 일사)
 # ─────────────────────────────────────────
-def build_report(crop, t_min, t_max, solar_day, wind, humidity=None, co2=None):
-    night = predict_inside_temp(crop, t_min, 0, wind)
-    day = predict_inside_temp(crop, t_max, solar_day, wind)
+def build_report(crop, t_min, t_max, solar_day, wind, humidity=None, co2=None,
+                 solar_night=0, wind_night=None, night_result=None, day_result=None):
+    w_night = wind if wind_night is None else wind_night
+    night = night_result if isinstance(night_result, dict) else predict_inside_temp(crop, t_min, solar_night, w_night)
+    day = day_result if isinstance(day_result, dict) else predict_inside_temp(crop, t_max, solar_day, wind)
     if 'error' in night or 'error' in day:  # AI가 찾은 예보 숫자가 허용 범위 밖이면 차트를 만들지 않음
         return None
     anomaly = None
     if humidity is not None and co2 is not None:
         anomaly = detect_anomaly(crop, night['predicted_inside_temp'], humidity, co2)
-    return {'crop': crop, 'night': night, 'day': day, 'anomaly': anomaly,
-            'inputs': {'최저기온': t_min, '최고기온': t_max, '한낮 일사량': solar_day, '풍속': wind}}
+    inputs = {'최저기온': t_min, '최고기온': t_max, '한낮 일사량': solar_day, '풍속': wind}
+    if wind_night is not None and wind_night != wind:
+        inputs['새벽 풍속'] = wind_night
+    return {'crop': crop, 'night': night, 'day': day, 'anomaly': anomaly, 'inputs': inputs}
 
 
 def make_persona(report):

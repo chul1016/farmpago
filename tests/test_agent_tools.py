@@ -28,7 +28,7 @@ import tools
 
 def run_tests() -> None:
     print("============================================================")
-    print("  FarmPAGO(팜파고) 최신 규격 · 보안 · 모델 · 매뉴얼 13종 자동 검증")
+    print("  FarmPAGO(팜파고) 최신 규격 · 보안 · 모델 · 매뉴얼 14종 자동 검증")
     print("============================================================")
 
     # 1. predict_inside_temp 정상 예측 + 밤전용 기준(reference_basis) + 혹한 caution + 트리 기여도 합계
@@ -175,7 +175,14 @@ def run_tests() -> None:
         "night": ui_common.similar_cases("오이", -5, 0),
         "day": ui_common.similar_cases("오이", 6, 600),
     }
-    pdf_bytes = pdf_report.make_pdf(rep, cases, ui_common.make_persona(rep), "직접 입력", "**검증** 코멘트")
+    pdf_bytes = pdf_report.make_pdf(
+        rep,
+        cases,
+        ui_common.make_persona(rep),
+        "직접 입력",
+        "**검증** 코멘트",
+        sources=[{"title": "농업기술길잡이107_오이.pdf", "url": ""}],
+    )
     assert len(pdf_bytes) > 1000 and pdf_bytes[:4] == b"%PDF"
     print(f"[PASS 11] ui_common 리포트 + pdf_report PDF 생성 실동작 통과 ({len(pdf_bytes):,} bytes)")
 
@@ -192,8 +199,21 @@ def run_tests() -> None:
     assert "오이" in risk_prompt and rep["night"]["level"] in risk_prompt and "file_search" in risk_prompt
     print("[PASS 13] 위험 상황별 농진청 매뉴얼 대응 질문 생성(build_risk_manual_prompt) 통과")
 
+    # 14. AI 자동 예보 시 새벽/한낮 풍속·일사량이 달라도 AI 도구 결과와 대시보드 리포트 예측값 100% 일치 검증
+    ai_night = tools.predict_inside_temp("오이", outside_temp=-8.0, solar_radiation=0.0, wind_speed=1.0)
+    ai_day = tools.predict_inside_temp("오이", outside_temp=6.0, solar_radiation=300.0, wind_speed=4.5)
+    ai_rep = ui_common.build_report(
+        "오이", -8.0, 6.0, 300.0, 4.5,
+        solar_night=0.0, wind_night=1.0, night_result=ai_night, day_result=ai_day,
+    )
+    assert ai_rep is not None
+    assert ai_rep["night"]["predicted_inside_temp"] == ai_night["predicted_inside_temp"]
+    assert ai_rep["day"]["predicted_inside_temp"] == ai_day["predicted_inside_temp"]
+    assert ai_rep["inputs"].get("새벽 풍속") == 1.0
+    print(f"[PASS 14] AI 설명-대시보드 리포트 예측값 일치 검증 통과 (새벽 {ai_rep['night']['predicted_inside_temp']}℃ / 한낮 {ai_rep['day']['predicted_inside_temp']}℃)")
+
     print("============================================================")
-    print("  ✅ ALL 13 TESTS PASSED! (FarmPAGO 최신 버전 호환 완료)")
+    print("  ✅ ALL 14 TESTS PASSED! (FarmPAGO 최신 버전 호환 완료)")
     print("============================================================")
 
 
