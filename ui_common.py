@@ -98,6 +98,47 @@ def make_persona(report):
     return '안정 운영형', '#1f4d2b', '내일은 실제 스마트팜 농가들의 평소 범위 안에서 운영될 것으로 보여요.'
 
 
+def headline(report):
+    """결과 첫 줄: 농가가 바로 알아듣는 한 문장"""
+    n, d = report['night'], report['day']
+    nv, dv = n['predicted_inside_temp'], d['predicted_inside_temp']
+    if '저온' in n['level']:
+        return f'새벽 온실이 {nv}℃까지 내려가요'
+    if '고온' in d['level']:
+        return f'한낮 온실이 {dv}℃까지 올라가요'
+    return f'내일은 평소 범위예요 (새벽 {nv}℃ · 한낮 {dv}℃)'
+
+
+@st.fragment
+def what_if(report):
+    """결과를 본 뒤 기온·바람만 바꿔 새벽 예측을 바로 다시 계산 (이 칸만 다시 실행되어 빠름)"""
+    crop = report['crop']
+    t0 = int(round(report['inputs']['최저기온']))
+    w0 = float(report['inputs'].get('새벽 풍속', report['inputs']['풍속']))
+    with st.container(border=True):
+        st.markdown('##### 날씨가 바뀌면? :violet-badge[바로 다시 계산]')
+        desc('예보가 빗나갈 때를 대비해 새벽 기온과 바람을 바꿔 보세요. 모델이 즉시 다시 예측합니다.')
+        c1, c2 = st.columns(2)
+        t = c1.slider('새벽 최저기온(℃)', -30, 20, max(-30, min(20, t0)), key=f'wi_t_{crop}_{t0}')
+        w = c2.slider('새벽 풍속(m/s)', 0.0, 10.0, max(0.0, min(10.0, w0)), 0.5, key=f'wi_w_{crop}_{t0}_{w0}')
+        r = predict_inside_temp(crop, t, 0, w)
+        if 'error' in r:
+            st.warning(r['error'])
+            return
+        # 비교 기준: 슬라이더 처음 위치(정수로 반올림한 예보값)의 예측 → 손대기 전에는 변화 0
+        ref = predict_inside_temp(crop, max(-30, min(20, t0)), 0, max(0.0, min(10.0, w0)))
+        v = r['predicted_inside_temp']
+        m1, m2 = st.columns(2)
+        m1.metric('새벽 예측 내부 온도', f'{v}℃', f"{v - ref['predicted_inside_temp']:+.1f}℃ (처음 날씨 대비)")
+        m2.metric('위험 등급', r['level'],
+                  '처음과 같음' if r['level'] == ref['level'] else f"처음: {ref['level']}", delta_color='off')
+        if r.get('caution'):
+            st.caption(r['caution'])
+        if t < 0:
+            st.caption('영하에서는 실제 농가 대부분이 난방·보온으로 온도를 지킨 기록이라, 바깥이 더 추워져도 예측 변화가 작아요. '
+                       '난방이 없거나 약한 온실은 이보다 더 떨어질 수 있어요.')
+
+
 @st.cache_data
 def load_records():
     """실측 근거용 원본 기록 (온도 예측 학습에 쓴 것과 같은 전처리)"""
@@ -132,7 +173,12 @@ def render_report(report):
     cases = {'night': similar_cases(crop, report['inputs']['최저기온'], 0),
              'day': similar_cases(crop, report['inputs']['최고기온'], report['inputs']['한낮 일사량'])}
 
-    st.success('분석이 완료되었습니다.')
+    # ── 한 줄 결론 + 할 일 (결과 화면에서 가장 먼저 보이는 곳)
+    title, color, text = make_persona(report)
+    st.markdown(f'<div class="persona" style="border-color:{color}; background:{color}12;">'
+                f'<div style="font-size:13px; color:{color}; font-weight:600;">{title}</div>'
+                f'<div style="font-size:24px; font-weight:700; margin:4px 0 6px;">{headline(report)}</div>'
+                f'{text}</div>', unsafe_allow_html=True)
     if night.get('caution'):
         st.warning(night['caution'])
 
@@ -143,6 +189,9 @@ def render_report(report):
         v = r['predicted_inside_temp']
         col.metric(label, f"{v}℃", f"{v - ref['p50']:+.1f}℃ (농가 평소 대비) · 범위 {v - mae:.1f}~{v + mae:.1f}℃")
     c3.metric('모델 평균 오차', f"±{mae}℃", f"처음 보는 농가 기준 R² {META['metrics']['r2']}", delta_color='off')
+
+    # ── 날씨가 바뀌면? (결과 화면에서 바로 다시 계산)
+    what_if(report)
 
     # ── 실측 근거: 비슷한 날씨였던 실제 농가 기록 (예측이 아니라 실제 값)
     with st.container(border=True):
@@ -155,12 +204,6 @@ def render_report(report):
             else:
                 st.markdown(f"- **{label}** (외부 {t}℃): 비슷한 실제 기록이 {cs['n']}건뿐이라 비교하지 않습니다.")
         st.caption('경기도 스마트팜 농가 수집 데이터(공공데이터포털)에서 같은 작물·비슷한 외부 조건의 실제 기록을 찾은 결과입니다.')
-
-    # ── 나의 온실 유형 + 할 일
-    title, color, text = make_persona(report)
-    st.markdown(f'<div class="persona" style="border-color:{color}; background:{color}12;">'
-                f'<b style="color:{color}; font-size:18px;">{title}</b><br>{text}</div>',
-                unsafe_allow_html=True)
 
     # ── 차트 3개: 위험도 게이지 / 예측 근거 / 분포 속 위치
     col1, col2 = st.columns(2)

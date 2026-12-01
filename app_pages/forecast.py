@@ -23,21 +23,25 @@ if st.session_state.step == 1:
     form_col, info_col = st.columns([1.35, 1], gap='large')
     with form_col:
         with st.container(border=True):
-            mode = st.segmented_control('입력 방식', ['직접 입력', 'AI 자동 예보'], default='직접 입력',
+            # API 키가 있으면 'AI 자동 예보'(지역·작물만 입력)를 기본으로 → 처음 쓰는 사람도 바로 시작
+            mode = st.segmented_control('입력 방식', ['AI 자동 예보', '직접 입력'],
+                                        default='AI 자동 예보' if HAS_KEY else '직접 입력',
                                         key='input_mode', width='stretch')
             if mode != 'AI 자동 예보':
-                desc('일기예보를 보고 내일 날씨를 직접 입력합니다.')
+                desc('일기예보 앱에서 본 내일 기온과 하늘 상태만 고르면 됩니다.')
                 crop = st.selectbox('작물', CROPS, key='m_crop')
                 t_min, t_max = st.slider('내일 기온 범위(℃)', -20, 40, (-3, 8))
-                sky = st.radio('한낮 하늘 상태', list(SKY_SOLAR), horizontal=True)
-                solar = st.slider('한낮 일사량(W/㎡)', 0, 1000, SKY_SOLAR[sky],
-                                  help='하늘 상태를 고르면 기본값이 정해져요. 직접 조정해도 됩니다.')
-                wind = st.slider('풍속(m/s)', 0.0, 10.0, 1.0, 0.5)
-                use_env = st.checkbox('현재 온실 습도·CO2도 진단하기')
-                hum = co2 = None
-                if use_env:
-                    hum = st.slider('현재 내부 습도(%)', 0, 100, 80)
-                    co2 = st.slider('현재 내부 CO2(ppm)', 200, 1500, 500)
+                sky = st.segmented_control('한낮 하늘 상태', list(SKY_SOLAR), default='맑음', key='m_sky') or '맑음'
+                # 일사량·풍속·습도·CO2는 초보 농가가 모르는 값 → 기본값으로 두고 필요할 때만 펼쳐서 조정
+                with st.expander('자세히 설정 (일사량·풍속·현재 습도·CO2)'):
+                    solar = st.slider('한낮 일사량(W/㎡)', 0, 1000, SKY_SOLAR[sky],
+                                      help='하늘 상태를 고르면 기본값이 정해져요. 직접 조정해도 됩니다.')
+                    wind = st.slider('풍속(m/s)', 0.0, 10.0, 1.0, 0.5)
+                    use_env = st.checkbox('현재 온실 습도·CO2도 진단하기')
+                    hum = co2 = None
+                    if use_env:
+                        hum = st.slider('현재 내부 습도(%)', 0, 100, 80)
+                        co2 = st.slider('현재 내부 CO2(ppm)', 200, 1500, 500)
                 if st.button('분석하기', type='primary', width='stretch', key='manual_go'):
                     st.session_state.step = 2
                     st.session_state.mode = 'manual'
