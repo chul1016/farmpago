@@ -102,8 +102,10 @@ div[data-testid="stMetricValue"] {font-weight:700; letter-spacing:-0.6px;}
 .cap {display:flex; justify-content:space-between; gap:10px; padding:9px 0; border-bottom:1px solid var(--line); font-size:13.5px;}
 .cap b {font-weight:600;} .cap span {color:var(--mute); font-size:12.5px;}
 .cap.off b, .cap.off span {color:#b0b3aa;}
-[class*="st-key-ex_"] button {justify-content:flex-start; text-align:left; min-height:0; padding:10px 14px; background:var(--paper);}
-[class*="st-key-ex_"] button p {white-space:normal; text-align:left; font-weight:500; font-size:13.5px; line-height:1.5;}
+.guide {padding:10px 0; border-bottom:1px solid var(--line); font-size:13.5px; line-height:1.55;}
+.guide b {font-weight:600;} .guide .n {color:var(--green); font-weight:700; margin-right:6px;}
+.guide .ex {color:var(--sub); font-size:12.5px; margin-top:3px;}
+.guide.note {border-bottom:none; color:var(--mute); font-size:12.5px;}
 .tool-line {font-size:12.5px; color:var(--green); margin:6px 0 2px; font-weight:600;}
 div[data-testid="stChatMessage"] {background:transparent; padding:10px 4px;}
 
