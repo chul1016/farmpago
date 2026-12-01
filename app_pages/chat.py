@@ -10,16 +10,12 @@ MANUAL_COUNT = len(collect_manual_files())
 page_header('AI assistant', 'AI 상담',
             '질문하면 AI가 온도 예측 모델, 이상 환경 진단, 날씨 검색 중 필요한 것을 골라 근거와 함께 답합니다.')
 
-# 실제 서비스 상담창 구성: 왼쪽 대화창 / 오른쪽 안내·추천 질문 패널
+# 실제 서비스 상담창 구성: 왼쪽 대화창 / 오른쪽 안내·사용 설명서 패널
 if 'messages' not in st.session_state:
     st.session_state.messages = []
     st.session_state.prev_id = None
 
 TOOL_NAMES = {'predict_inside_temp': '온도 예측 모델', 'detect_anomaly': '이상 환경 진단'}
-EXAMPLES = ['평택 방울토마토인데 내일 한파 오면 온실 몇 도까지 떨어져?',
-            '오이 온실인데 지금 습도 95%, CO2 900ppm이면 괜찮아?',
-            '완숙토마토 겨울철 야간 적정 온도랑 보온 방법 알려줘',
-            '딸기·파프리카 겨울철 저온 피해 예방 방법 매뉴얼 기준으로 알려줘']
 AVATAR = {'assistant': ':material/eco:', 'user': ':material/person:'}
 
 def show_tools(m):
@@ -56,10 +52,19 @@ with side_col:
          '<div class="cap"><b>이상 환경 진단</b><span>IsolationForest 모델</span></div>',
          '<div class="cap"><b>날씨 예보 검색</b><span>웹 검색</span></div>',
          manual_cap,
-         '<div class="side-label" style="margin-top:22px">추천 질문</div></div>')
-    for i, ex in enumerate(EXAMPLES):
-        if st.button(ex, width='stretch', disabled=not HAS_KEY, key=f'ex_{i}'):
-            st.session_state.pending_q = ex
+         # 사용 설명서: 추천 질문 버튼 대신 '어떻게 물으면 되는지'를 짧게 안내
+         '<div class="side-label" style="margin-top:22px">사용 설명서</div>',
+         '<div class="guide"><span class="n">1</span><b>작물과 지역을 함께 적기</b>'
+         '<div class="ex">예) 평택 오이, 안성 방울토마토</div></div>',
+         '<div class="guide"><span class="n">2</span><b>알고 싶은 것을 하나씩 묻기</b>'
+         '<div class="ex">내일 온도 → "내일 새벽 몇 도까지 떨어져?"<br>'
+         '지금 상태 → 습도·CO2 숫자를 함께 "습도 95%, CO2 900"<br>'
+         '관리 방법 → "야간 적정 온도와 보온 방법 알려줘"</div></div>',
+         '<div class="guide"><span class="n">3</span><b>답변 아래에서 근거 확인</b>'
+         '<div class="ex">"사용한 도구"와 출처에서 AI가 무엇을 보고 답했는지 볼 수 있어요.</div></div>',
+         '<div class="guide note">온도 예측은 오이·방울토마토·완숙토마토만 가능해요. '
+         '딸기·파프리카는 바깥 날씨 기록이 없어 매뉴얼 상담만 지원합니다. '
+         '예측은 경기도 실제 농가 평균 기준이라 난방 설정에 따라 달라질 수 있어요.</div></div>')
     if st.session_state.messages and st.button('대화 초기화', width='stretch', key='chat_reset'):
         st.session_state.messages = []
         st.session_state.prev_id = None
