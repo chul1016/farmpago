@@ -11,7 +11,9 @@ from sklearn.ensemble import RandomForestRegressor, IsolationForest
 from sklearn.metrics import r2_score, mean_absolute_error
 
 DATA_PATH = 'data/smartfarm.csv'
+DIAG_EXTRA_PATH = 'data/diag_extra.csv'
 CROPS = ['오이', '방울토마토', '완숙토마토']
+EXTRA_DIAG_CROPS = ['딸기', '파프리카']
 FEATURES = ['외부온도', '일사량_외부', '풍속_외부']
 ENV_COLS = ['온도_내부', '상대습도_내부', '잔존CO2']
 
@@ -76,15 +78,33 @@ model.fit(X_all, y_all)
 joblib.dump(model, 'model/temp_model.pkl', compress=3)
 
 # ─────────────────────────────────────────
-# 4. 모델 ② 이상 환경 탐지 (비지도, IsolationForest) - 작물별
+# 4. 모델 ② 이상 환경 탐지 (비지도, IsolationForest) - 작물별 (3작물 + 딸기·파프리카 5작물)
 # ─────────────────────────────────────────
+import os
 anomaly_models = {}
+diag_sources = {}
 for crop in CROPS:
-    env = df[df['품목'] == crop][ENV_COLS].dropna()
+    sub_env = df[df['품목'] == crop]
+    env = sub_env[ENV_COLS].dropna()
     iso = IsolationForest(n_estimators=100, contamination=0.05, random_state=42)
     iso.fit(env)
     anomaly_models[crop] = iso
+    diag_sources[crop] = sub_env
     print(f'[이상탐지 모델] {crop}: 학습 {len(env):,}행')
+
+if os.path.exists(DIAG_EXTRA_PATH):
+    extra_df = pd.read_csv(DIAG_EXTRA_PATH, encoding='utf-8-sig')
+    for crop in EXTRA_DIAG_CROPS:
+        sub_env = extra_df[extra_df['품목'] == crop]
+        env = sub_env[ENV_COLS].dropna()
+        if len(env) > 0:
+            iso = IsolationForest(n_estimators=100, contamination=0.05, random_state=42)
+            iso.fit(env)
+            anomaly_models[crop] = iso
+            diag_sources[crop] = sub_env
+            print(f'[이상탐지 모델] {crop} (diag_extra): 학습 {len(env):,}행')
+
+DIAG_CROPS = list(anomaly_models.keys())
 joblib.dump(anomaly_models, 'model/anomaly_models.pkl', compress=3)
 
 # ─────────────────────────────────────────
@@ -92,6 +112,7 @@ joblib.dump(anomaly_models, 'model/anomaly_models.pkl', compress=3)
 # ─────────────────────────────────────────
 meta = {
     'crops': CROPS,
+    'diag_crops': DIAG_CROPS,
     'features': FEATURES,
     'x_columns': X_COLUMNS,
     'metrics': {'r2': round(r2, 3), 'mae': round(mae, 2),
@@ -105,8 +126,8 @@ meta = {
         'temp_model': {c: [round(float(temp_df[c].quantile(0.001)), 1), round(float(temp_df[c].quantile(0.999)), 1)]
                        for c in FEATURES},
         'anomaly': {crop: {c: [round(float(s.quantile(0.001)), 1), round(float(s.quantile(0.999)), 1)]
-                           for c in ENV_COLS for s in [df.loc[df['품목'] == crop, ENV_COLS].dropna()[c]]}
-                    for crop in CROPS},
+                           for c in ENV_COLS for s in [diag_sources[crop][ENV_COLS].dropna()[c]]}
+                    for crop in DIAG_CROPS},
     },
     'crop_stats': {},
 }
@@ -125,6 +146,17 @@ for crop in CROPS:
     stats['inside_hist'] = {'counts': counts.tolist(), 'edges': edges.round(2).tolist()}
     stats['farms'] = int(sub['농가'].nunique())
     meta['crop_stats'][crop] = stats
+
+for crop in EXTRA_DIAG_CROPS:
+    if crop in diag_sources:
+        sub = diag_sources[crop]
+        stats = {}
+        for col in ENV_COLS:
+            s = sub[col].dropna()
+            stats[col] = {f'p{p}': round(float(np.percentile(s, p)), 1) for p in (5, 25, 50, 75, 95)}
+            stats[col]['mean'] = round(float(s.mean()), 1)
+        stats['farms'] = int(sub['농가'].nunique()) if '농가' in sub.columns else 0
+        meta['crop_stats'][crop] = stats
 
 with open('model/meta.json', 'w', encoding='utf-8') as f:
     json.dump(meta, f, ensure_ascii=False, indent=2)

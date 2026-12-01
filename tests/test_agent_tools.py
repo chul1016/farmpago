@@ -28,7 +28,7 @@ import tools
 
 def run_tests() -> None:
     print("============================================================")
-    print("  FarmPAGO(팜파고) 최신 규격 · 보안 · 모델 · 매뉴얼 14종 자동 검증")
+    print("  FarmPAGO(팜파고) 최신 규격 · 보안 · 모델 · 매뉴얼 15종 자동 검증")
     print("============================================================")
 
     # 1. predict_inside_temp 정상 예측 + 밤전용 기준(reference_basis) + 혹한 caution + 트리 기여도 합계
@@ -217,8 +217,20 @@ def run_tests() -> None:
     assert ai_rep["inputs"].get("새벽 풍속") == 1.0
     print(f"[PASS 14] AI 설명-대시보드 리포트 예측값 일치 검증 통과 (새벽 {ai_rep['night']['predicted_inside_temp']}℃ / 한낮 {ai_rep['day']['predicted_inside_temp']}℃)")
 
+    # 15. 딸기·파프리카 5작물 이상 탐지(detect_anomaly) 모델 연결 및 스키마 검증
+    assert set(tools.DIAG_CROPS) == {"오이", "방울토마토", "완숙토마토", "딸기", "파프리카"}
+    diag_schema = next(s for s in tools.TOOL_SCHEMAS if s["name"] == "detect_anomaly")
+    assert set(diag_schema["parameters"]["properties"]["crop"]["enum"]) == set(tools.DIAG_CROPS)
+    st_ok = tools.detect_anomaly("딸기", inside_temp=15.0, humidity=80.0, co2=480.0)
+    st_bad = tools.detect_anomaly("딸기", inside_temp=2.5, humidity=99.0, co2=3500.0)
+    pp_ok = tools.detect_anomaly("파프리카", inside_temp=20.0, humidity=85.0, co2=550.0)
+    pp_bad = tools.detect_anomaly("파프리카", inside_temp=8.5, humidity=99.5, co2=3800.0)
+    assert not st_ok["is_anomaly"] and st_bad["is_anomaly"]
+    assert not pp_ok["is_anomaly"] and pp_bad["is_anomaly"]
+    print(f"[PASS 15] 딸기·파프리카 포함 5작물 이상 탐지(detect_anomaly) 통과 -> 딸기({st_ok['anomaly_score']}/{st_bad['anomaly_score']}), 파프리카({pp_ok['anomaly_score']}/{pp_bad['anomaly_score']})")
+
     print("============================================================")
-    print("  ✅ ALL 14 TESTS PASSED! (FarmPAGO 최신 버전 호환 완료)")
+    print("  ✅ ALL 15 TESTS PASSED! (FarmPAGO 최신 버전 호환 완료)")
     print("============================================================")
 
 

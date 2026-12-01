@@ -17,6 +17,7 @@ with open(PROJECT_ROOT / 'model' / 'meta.json', encoding='utf-8') as f:
     META = json.load(f)
 
 CROPS = META['crops']
+DIAG_CROPS = META.get('diag_crops', CROPS)
 FEATURE_NAMES_KR = {'외부온도': '외부 온도', '일사량_외부': '일사량', '풍속_외부': '풍속'}
 
 
@@ -155,8 +156,8 @@ def predict_inside_temp(crop, outside_temp, solar_radiation, wind_speed):
 # 커스텀 툴 ② 온실 환경 이상 탐지
 # ─────────────────────────────────────────
 def detect_anomaly(crop, inside_temp, humidity, co2):
-    if crop not in CROPS:
-        return {'error': f'지원 작물은 {CROPS} 입니다.'}
+    if crop not in DIAG_CROPS:
+        return {'error': f'이상 탐지 지원 작물은 {DIAG_CROPS} 입니다.'}
     error = _check_range({'내부 온도(℃)': inside_temp, '습도(%)': humidity, 'CO2(ppm)': co2})
     if error:
         return {'error': error}
@@ -254,11 +255,12 @@ TOOL_SCHEMAS = [
     {
         'type': 'function',
         'name': 'detect_anomaly',
-        'description': '온실 내부 온도, 습도, CO2가 같은 작물 실제 스마트팜의 평소 패턴에서 벗어났는지 탐지한다.',
+        'description': '온실 내부 온도, 습도, CO2가 같은 작물 실제 스마트팜의 평소 패턴에서 벗어났는지 탐지한다. '
+                       '(오이·방울토마토·완숙토마토·딸기·파프리카 5작물 지원)',
         'parameters': {
             'type': 'object',
             'properties': {
-                'crop': {'type': 'string', 'enum': CROPS, 'description': '작물'},
+                'crop': {'type': 'string', 'enum': DIAG_CROPS, 'description': '작물 (5종 지원)'},
                 'inside_temp': {'type': 'number', 'description': f"내부 온도(℃). {_range_text('내부 온도(℃)')}"},
                 'humidity': {'type': 'number', 'description': f"내부 상대습도(%). {_range_text('습도(%)')}"},
                 'co2': {'type': 'number', 'description': f"내부 CO2(ppm). {_range_text('CO2(ppm)')}"},
