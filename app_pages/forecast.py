@@ -128,7 +128,7 @@ else:
     if out:
         with st.container(border=True):
             st.markdown('### AI 코멘트 :orange-badge[AI 생성 · 날씨는 웹 검색 결과]')
-            st.markdown(out['text'])
+            st.markdown(out['text'].replace('~', r'\~'))
             if out['sources']:
                 st.caption('출처: ' + ' · '.join(f"[{s['title'] or s['url']}]({s['url']})" if s['url'] else s['title']
                                                  for s in out['sources']))
@@ -166,7 +166,7 @@ else:
             mg = st.session_state.get('manual_guidance')
             if mg:
                 st.markdown('---')
-                st.markdown(mg['text'])
+                st.markdown(mg['text'].replace('~', r'\~'))
                 if mg.get('sources'):
                     st.caption('매뉴얼 출처: ' + ' · '.join(
                         f"[{s['title'] or s['url']}]({s['url']})" if s['url'] else s['title']
