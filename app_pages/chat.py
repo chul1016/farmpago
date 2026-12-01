@@ -80,7 +80,7 @@ with chat_col:
                         '온실 안 온도를 예측해 드리고, 지금 습도·CO2 값을 알려 주시면 평소와 다른지 확인해 드려요.')
         for m in st.session_state.messages:
             with st.chat_message(m['role'], avatar=AVATAR[m['role']]):
-                st.markdown(m['content'])
+                st.markdown(m['content'].replace('~', r'\~'))
                 if m['role'] == 'assistant':
                     show_tools(m)
 
@@ -102,7 +102,7 @@ with chat_col:
                     st.session_state.prev_id = out['response_id']
                 except Exception as e:  # 네트워크·API 오류가 나도 앱이 멈추지 않도록
                     msg = {'role': 'assistant', 'content': f'지금은 답변할 수 없어요. 잠시 후 다시 시도해 주세요. (오류: {type(e).__name__})'}
-                st.markdown(msg['content'])
+                st.markdown(msg['content'].replace('~', r'\~'))
                 show_tools(msg)
         st.session_state.messages.append(msg)
 
