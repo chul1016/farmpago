@@ -175,7 +175,14 @@ def run_tests() -> None:
         "night": ui_common.similar_cases("오이", -5, 0),
         "day": ui_common.similar_cases("오이", 6, 600),
     }
-    pdf_bytes = pdf_report.make_pdf(rep, cases, ui_common.make_persona(rep), "직접 입력", "**검증** 코멘트")
+    pdf_bytes = pdf_report.make_pdf(
+        rep,
+        cases,
+        ui_common.make_persona(rep),
+        "직접 입력",
+        "**검증** 코멘트",
+        sources=[{"title": "농업기술길잡이107_오이.pdf", "url": ""}],
+    )
     assert len(pdf_bytes) > 1000 and pdf_bytes[:4] == b"%PDF"
     print(f"[PASS 11] ui_common 리포트 + pdf_report PDF 생성 실동작 통과 ({len(pdf_bytes):,} bytes)")
 
