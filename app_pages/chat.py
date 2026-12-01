@@ -81,7 +81,7 @@ with chat_col:
 
     placeholder = '예) 평택 오이 온실, 내일 새벽 몇 도까지 떨어질까?' if HAS_KEY else '.env에 OPENAI_API_KEY를 넣으면 상담할 수 있어요'
     typed = st.chat_input(placeholder, disabled=not HAS_KEY)
-    q = typed or st.session_state.pop('pending_q', None)
+    q = (typed or st.session_state.pop('pending_q', None) or '').strip()
     if q:
         st.session_state.messages.append({'role': 'user', 'content': q})
         with box:

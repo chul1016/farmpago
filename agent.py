@@ -7,6 +7,7 @@ FarmPAGO(팜파고) - AI 에이전트 (OpenAI Responses API + Function Calling)
 
 import json
 import os
+import re
 from pathlib import Path
 
 from dotenv import load_dotenv
@@ -24,7 +25,7 @@ INSTRUCTIONS = """
 너는 FarmPAGO(팜파고)라는 스마트팜 환경 관리 AI 코치다. 사용자는 오이·방울토마토·완숙토마토·딸기·파프리카(착색단고추)를 키우는 스마트팜 농부다.
 
 [일하는 순서]
-1. 사용자가 지역과 '내일/오늘 날씨'를 말하면 web_search로 그 지역의 해당일 최저기온, 최고기온, 하늘 상태, 풍속 예보를 찾는다.
+1. 사용자가 오늘·내일·이번 주 날씨, 한파, 폭염, 기온을 물으면 반드시 web_search로 해당 지역의 최신 기상 예보(최저기온, 최고기온, 하늘 상태, 풍속)를 먼저 검색한다. "실시간 날씨를 확인할 수 없다/모른다"고 답하지 말고 반드시 web_search를 호출한다.
 2. predict_inside_temp 를 두 번 호출한다.
    - 새벽: outside_temp=최저기온, solar_radiation=0
    - 한낮: outside_temp=최고기온, solar_radiation=하늘상태(맑음 600, 구름많음 300, 흐림·비 150)
@@ -44,7 +45,7 @@ INSTRUCTIONS = """
 - **예보 요약**: 사용한 예보 수치와 출처
 - **온실 내부 예측**: 새벽/한낮 예측 온도와 위험 등급
 - **지금 할 일**: 구체적 조치 3가지 이내 (매뉴얼 근거가 있으면 표시)
-- **참고**: 예측은 경기도 실제 스마트팜 평균 기준이며 난방기 설정에 따라 달라질 수 있음
+- **참고**: 예측은 실제 스마트팜 평균 기준이며 난방기 설정에 따라 달라질 수 있음
 도구 결과나 매뉴얼에 없는 숫자를 지어내지 마라. 한국어로 간결하게 답한다.
 """.strip()
 
@@ -73,7 +74,7 @@ def _get_runtime_env():
 
 def get_tools(vector_store_id=None):
     tools = list(TOOL_SCHEMAS)
-    tools.append({"type": "web_search"})
+    tools.append({"type": "web_search", "user_location": {"type": "approximate", "country": "KR"}})
     vs_id = (
         vector_store_id
         if vector_store_id is not None
@@ -120,6 +121,28 @@ def build_risk_manual_prompt(report: dict) -> str:
         "적정 생육 온도 기준과 오늘·내일 바로 실행할 구체적 대응 조치 3가지를 출처와 함께 알려줘."
     )
     return "\n".join(parts)
+
+
+def _clean_citation_markers(text: str) -> str:
+    """OpenAI Responses API(file_search/web_search) 내부 인용 토큰(filecite, turn0file3 등)을 본문에서 제거합니다."""
+    if not text:
+        return ""
+    # 1) OpenAI PUA 인용 블록: \ue200filecite\ue202turn0file3\ue201 등
+    cleaned = re.sub(r"\ue200.*?\ue201", "", text)
+    # 2) 레거시 Assistants/Responses 인용 마커: 【4:0†source】 등
+    cleaned = re.sub(r"【[^】]*†[^】]*】", "", cleaned)
+    # 3) PUA 구분자가 벗겨져 노출된 잔여 내부 토큰: filecite, turn0file3, turn0search1 등
+    cleaned = re.sub(
+        r"(?:\s*[,·|]?\s*\b(?:filecite|cite|turn\d+(?:file|search|news|image)\d+)\b)+",
+        "",
+        cleaned,
+        flags=re.IGNORECASE,
+    )
+    # 4) 제거 후 남은 중복 공백 및 문장부호 앞 공백 정리 (줄바꿈 유지)
+    cleaned = re.sub(r"[ \t]{2,}", " ", cleaned)
+    cleaned = re.sub(r" +([.,;:!?])", r"\1", cleaned)
+    cleaned = re.sub(r"\(\s*\)", "", cleaned)
+    return cleaned.strip()
 
 
 def _extract_sources(response):
@@ -171,7 +194,7 @@ def run_agent(user_message, previous_response_id=None, max_rounds=6):
             "sources": [],
         }
 
-    client = OpenAI(api_key=api_key)
+    client = OpenAI(api_key=api_key, timeout=30.0)
     tools = get_tools(vector_store_id=vs_id)
     tool_logs = []
 
@@ -265,7 +288,7 @@ def run_agent(user_message, previous_response_id=None, max_rounds=6):
 
         # STEP 5: 최종 자연어 답변
         return {
-            "text": final_text,
+            "text": _clean_citation_markers(final_text),
             "response_id": getattr(response, "id", previous_response_id),
             "tool_logs": tool_logs,
             "sources": _extract_sources(response),

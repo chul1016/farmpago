@@ -9,11 +9,11 @@ from ui_common import M, html, load_samples
 left, right = st.columns([1.15, 1], gap='large', vertical_alignment='bottom')
 with left:
     html('<div class="hero">',
-         '<div class="kicker">경기도 스마트팜 실측 데이터 기반 AI</div>',
+         '<div class="kicker">스마트팜 실측 데이터 기반 AI</div>',
          '<h1 class="hero-title">내일 날씨로<br>온실 안을 미리 봅니다</h1></div>')
 with right:
     html('<p class="hero-text">한파 예보가 나와도 온실 안이 몇 도까지 떨어질지는 알기 어렵습니다. ',
-         f'FarmPAGO는 경기도 스마트팜 {M["total_farms"]}곳의 실측 센서 기록으로 학습한 모델로 ',
+         f'FarmPAGO는 실제 스마트팜 {M["total_farms"]}곳의 실측 센서 기록으로 학습한 모델로 ',
          '내일 새벽과 한낮의 온실 내부 온도를 예측하고, 평소와 다른 환경을 찾아 보온·난방을 미리 준비하도록 돕습니다.</p>')
     with st.container(horizontal=True):
         if st.button('온실 예보 시작', type='primary', icon=':material/arrow_forward:', key='hero_start'):

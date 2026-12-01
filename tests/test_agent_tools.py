@@ -194,10 +194,14 @@ def run_tests() -> None:
     assert comp["best_model"] == "랜덤포레스트(단조 제약)"
     print(f"[PASS 12] compare_results.json 모델 {len(comp['results'])}종(MLP 포함) & MAE/RMSE/R² 지표 검증 통과")
 
-    # 13. 위험 상황별 매뉴얼 대응 질문 생성(agent.build_risk_manual_prompt) 검증
+    # 13. 위험 상황별 매뉴얼 대응 질문 생성(agent.build_risk_manual_prompt) + 내부 인용 토큰 제거 검증
     risk_prompt = agent.build_risk_manual_prompt(rep)
     assert "오이" in risk_prompt and rep["night"]["level"] in risk_prompt and "file_search" in risk_prompt
-    print("[PASS 13] 위험 상황별 농진청 매뉴얼 대응 질문 생성(build_risk_manual_prompt) 통과")
+    dirty = "야간 적정 온도는 10~12℃입니다\ue200filecite\ue202turn0file3\ue201. 보온커튼을 닫으세요 filecite,turn0file1【4:0†source】."
+    cleaned = agent._clean_citation_markers(dirty)
+    assert "filecite" not in cleaned and "turn0file" not in cleaned and "†" not in cleaned
+    assert "10~12℃입니다." in cleaned and "닫으세요." in cleaned
+    print("[PASS 13] 위험 상황별 매뉴얼 대응 질문 생성 & 내부 인용 마커(filecite/turn0file) 제거 통과")
 
     # 14. AI 자동 예보 시 새벽/한낮 풍속·일사량이 달라도 AI 도구 결과와 대시보드 리포트 예측값 100% 일치 검증
     ai_night = tools.predict_inside_temp("오이", outside_temp=-8.0, solar_radiation=0.0, wind_speed=1.0)
