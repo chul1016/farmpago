@@ -26,7 +26,7 @@ farmaco/
 ├── agent.py                  # Responses API Function Calling 루프 (web_search, file_search)
 ├── build_vector_store.py     # 재배 매뉴얼 → 벡터스토어 생성
 ├── test_api.py               # OpenAI Responses API 단독 연결 테스트
-├── tests/test_agent_tools.py # 에이전트·커스텀 툴·file_search·PDF·모델 비교 13종 자동 검증 테스트
+├── tests/test_agent_tools.py # 에이전트·커스텀 툴·file_search·PDF·모델 비교 14종 자동 검증 테스트
 ├── report/                   # 기술 정리 PDF + 전처리 전·후 비교 그래프(figures/)
 ├── pdf_report.py             # 예보 리포트 A4 PDF 생성 (reportlab + matplotlib)
 ├── app.py                    # Streamlit 진입 파일 (상단 메뉴 · 공통 스타일 · 푸터)

@@ -48,15 +48,18 @@ if st.session_state.step == 1:
             else:
                 desc('지역만 입력하면 AI가 웹에서 내일 예보를 찾아 자동으로 분석합니다.')
                 region = st.text_input('지역', '평택')
+                region_clean = region.strip()
                 crop_ai = st.selectbox('작물', CROPS, key='a_crop')
                 if not HAS_KEY:
                     st.caption('.env에 OPENAI_API_KEY를 넣으면 사용할 수 있어요.')
+                elif not region_clean:
+                    st.caption('지역 이름을 입력해 주세요. (예: 평택, 안성, 이천)')
                 if st.button('AI에게 맡기기', type='primary', width='stretch',
-                             disabled=not HAS_KEY, key='ai_go'):
+                             disabled=not (HAS_KEY and region_clean), key='ai_go'):
                     st.session_state.step = 2
                     st.session_state.mode = 'ai'
                     st.session_state.manual_guidance = None
-                    st.session_state.params = dict(region=region, crop=crop_ai)
+                    st.session_state.params = dict(region=region_clean, crop=crop_ai)
                     st.rerun()
     with info_col:
         st.markdown('##### 이렇게 분석합니다')
@@ -64,7 +67,7 @@ if st.session_state.step == 1:
                     '- **한낮**: 최고기온과 하늘 상태별 일사량으로 내부 최고 온도 예측\n'
                     '- **등급**: 새벽은 실제 농가의 밤 기록, 한낮은 전체 기록과 비교\n'
                     '- **진단**: 습도·CO2를 넣으면 평소 패턴에서 벗어났는지 확인')
-        st.caption('경기도 스마트팜 실측 데이터로 학습한 랜덤포레스트 모델을 사용합니다. '
+        st.caption('국내 스마트팜 실측 데이터로 학습한 랜덤포레스트 모델을 사용합니다. '
                    '난방·보온 설정에 따라 실제 값은 달라질 수 있어요.')
 
 elif st.session_state.step == 2:
@@ -114,6 +117,8 @@ elif st.session_state.step == 2:
 else:
     if st.button('← 다시 입력하기'):
         st.session_state.step = 1
+        st.session_state.manual_guidance = None
+        st.session_state.agent_out = None
         st.rerun()
     out = st.session_state.get('agent_out')
     if out:

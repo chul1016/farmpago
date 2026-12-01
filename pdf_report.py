@@ -86,17 +86,17 @@ def make_pdf(report, cases, persona, source, agent_text=None, sources=None):
     W = A4[0] - 36 * mm
     story = [
         Paragraph("FarmPAGO 온실 예보 리포트", S_TITLE),
-        Paragraph(f'작물: {crop} · 생성: {datetime.now():%Y-%m-%d %H:%M} · 경기도 스마트팜 실측 데이터 기반', S_SMALL),
+        Paragraph(f'작물: {crop} · 생성: {datetime.now():%Y-%m-%d %H:%M} · 스마트팜 실측 데이터 기반', S_SMALL),
         Spacer(1, 6),
 
         Paragraph('1. 입력한 내일 날씨', S_H),
         _table([['항목', '값', '출처'],
                 ['최저기온 / 최고기온', f"{inp['최저기온']}℃ / {inp['최고기온']}℃", source],
                 ['한낮 일사량', f"{inp['한낮 일사량']} W/㎡", source],
-                ['풍속', f"{inp['풍속']} m/s", source]], [W * 0.35, W * 0.35, W * 0.30]),
+                ['풍속', f"새벽 {inp['새벽 풍속']} / 한낮 {inp['풍속']} m/s" if '새벽 풍속' in inp else f"{inp['풍속']} m/s", source]], [W * 0.35, W * 0.35, W * 0.30]),
 
         Paragraph('2. 온실 내부 온도 예측 [모델 예측]', S_H),
-        _table([['구분', '예측', '범위 (±평균 오차)', '위험 등급', '비교 기준'],
+        _table([['구분', '예측', '참고 구간 (±MAE)', '위험 등급', '비교 기준'],
                 ['새벽', f"{night['predicted_inside_temp']}℃",
                  f"{night['predicted_inside_temp'] - mae:.1f} ~ {night['predicted_inside_temp'] + mae:.1f}℃", night['level'], night.get('reference_basis', '')],
                 ['한낮', f"{day['predicted_inside_temp']}℃",
@@ -138,7 +138,7 @@ def make_pdf(report, cases, persona, source, agent_text=None, sources=None):
             story.append(Paragraph('참고 매뉴얼·웹 출처: ' + escape(' · '.join(labels)), S_SMALL))
 
     story += [Spacer(1, 10),
-              Paragraph(f"한계: {night['model_note']}. 난방기·보온 설정 정보가 없어 평균적인 경기도 스마트팜 운영 기준 예측입니다.", S_SMALL),
+              Paragraph(f"한계: {night['model_note']}. 난방기·보온 설정 정보가 없어 평균적인 스마트팜 운영 기준 예측입니다.", S_SMALL),
               Paragraph('데이터 출처: 경기도 스마트팜 농가 수집 데이터 (공공데이터포털, 이용허락범위 제한 없음)', S_SMALL)]
     doc.build(story)
     return buf.getvalue()

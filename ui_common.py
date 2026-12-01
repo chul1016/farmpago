@@ -136,8 +136,8 @@ def render_report(report):
     if night.get('caution'):
         st.warning(night['caution'])
 
-    # ── 예측값 (점이 아니라 범위로 표시: 처음 보는 농가 기준 평균 오차 ±MAE)
-    st.markdown(':green-badge[모델 예측] 랜덤포레스트가 예측한 값입니다. 실제 온실은 표시된 범위 안에서 달라질 수 있어요.')
+    # ── 예측값 (평균 절대 오차 ±MAE를 참고 구간으로 병기)
+    st.markdown(':green-badge[모델 예측] 랜덤포레스트가 예측한 값입니다. 표시된 ±평균 오차(MAE)는 오차 크기를 참고하기 위한 보조 구간이며, 실제 온실은 난방·보온 설정에 따라 더 달라질 수 있어요.')
     c1, c2, c3 = st.columns(3)
     for col, label, r, ref in [(c1, '새벽 예측 내부 온도', night, inside_n), (c2, '한낮 예측 내부 온도', day, inside)]:
         v = r['predicted_inside_temp']
