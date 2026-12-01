@@ -155,11 +155,18 @@ else:
 
         # ── 리포트 PDF 저장 (누르면 바로 다운로드; 패키지/폰트 환경 문제 시에도 화면 유지)
         source = '직접 입력' if st.session_state.mode == 'manual' else 'AI 웹 검색 (확인 필요)'
-        pdf_comment = (out['text'] if out else None) or (st.session_state.get('manual_guidance') or {}).get('text')
+        mg = st.session_state.get('manual_guidance')
+        comment_parts = []
+        if out and out.get('text'):
+            comment_parts.append(out['text'])
+        if mg and mg.get('text'):
+            comment_parts.append('[위험 상황별 농진청 매뉴얼 대응]\n' + mg['text'])
+        pdf_comment = '\n\n'.join(comment_parts) if comment_parts else None
+        pdf_sources = (out.get('sources') if out else []) + (mg.get('sources') if mg else [])
         try:
             from pdf_report import make_pdf
             pdf = make_pdf(st.session_state.report, cases, make_persona(st.session_state.report), source,
-                           agent_text=pdf_comment)
+                           agent_text=pdf_comment, sources=pdf_sources)
             with st.container(border=True):
                 st.markdown('##### 리포트를 PDF로 저장하시겠습니까?')
                 st.caption('입력 날씨와 출처, 예측 범위, 실제 농가 기록, 할 일, 한계와 데이터 출처가 A4로 정리됩니다.')

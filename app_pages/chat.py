@@ -32,7 +32,7 @@ def show_tools(m):
             names[n] = names.get(n, 0) + 1
         st.markdown('<div class="tool-line">사용한 도구 · ' +
                     ' · '.join(f'{n} {c}회' for n, c in names.items()) + '</div>', unsafe_allow_html=True)
-        with st.expander('도구 호출 상세'):
+        with st.expander('AI가 호출한 도구 보기 (도구 호출 상세)'):
             for log in logs:
                 st.json({'도구': log['name'], '입력': log['args'], '결과': log['result']}, expanded=False)
     if m.get('sources'):
@@ -45,7 +45,7 @@ with side_col:
     status = ('<span class="dot on"></span>상담 가능' if HAS_KEY
               else '<span class="dot"></span>API 키 없음 · 상담 꺼짐')
     has_vs = has_valid_vector_store()
-    manual_cap = (f'<div class="cap"><b>재배 매뉴얼 검색</b><span>농진청 매뉴얼 {MANUAL_COUNT}종</span></div>'
+    manual_cap = (f'<div class="cap"><b>재배 매뉴얼 검색</b><span class="tag" style="margin-left:0">농진청 매뉴얼 {MANUAL_COUNT}종</span></div>'
                   if has_vs and MANUAL_COUNT else '<div class="cap off"><b>재배 매뉴얼 검색</b><span>준비 중</span></div>')
     html('<div class="side">',
          '<div class="side-label">Assistant</div>',

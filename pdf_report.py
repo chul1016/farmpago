@@ -76,7 +76,7 @@ def _range_chart(report):
     return buf
 
 
-def make_pdf(report, cases, persona, source, agent_text=None):
+def make_pdf(report, cases, persona, source, agent_text=None, sources=None):
     """리포트 PDF를 bytes로 돌려준다. source: 날씨 입력 출처('직접 입력' 또는 'AI 웹 검색')"""
     mae = META['metrics']['mae']
     crop, night, day, inp = report['crop'], report['night'], report['day'], report['inputs']
@@ -128,6 +128,14 @@ def make_pdf(report, cases, persona, source, agent_text=None):
     if agent_text:
         story += [Paragraph('5. AI 코멘트 [AI 생성 · 숫자는 위 표 기준]', S_H),
                   Paragraph(escape(agent_text.replace('**', '')).replace('\n', '<br/>'), S_BODY)]
+    if sources:
+        labels = []
+        for s in sources:
+            label = s.get('title') or s.get('url', '') if isinstance(s, dict) else str(s)
+            if label and label not in labels:
+                labels.append(label)
+        if labels:
+            story.append(Paragraph('참고 매뉴얼·웹 출처: ' + escape(' · '.join(labels)), S_SMALL))
 
     story += [Spacer(1, 10),
               Paragraph(f"한계: {night['model_note']}. 난방기·보온 설정 정보가 없어 평균적인 경기도 스마트팜 운영 기준 예측입니다.", S_SMALL),
