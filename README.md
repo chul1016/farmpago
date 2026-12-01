@@ -9,11 +9,16 @@ farmaco/
 ├── data/smartfarm.csv        # 원본: 경기도_스마트팜 농가 수집 데이터 (공공데이터포털)
 ├── data/sample_series.csv    # 모니터링 재생용 실제 농가 7일 기록 (train_models.py가 생성)
 ├── data/diag_extra.csv       # 딸기·파프리카 이상 환경 진단 검증용 데이터
+├── data/region_2025_winter.csv # 타 지역 2025년 1~3월 기록 (impute_missing.py 실험 D에서만 사용)
 ├── docs/                     # file_search용 농촌진흥청 재배 매뉴얼 PDF 4종 (토마토·오이·딸기·파프리카)
 ├── model/                    # 학습된 모델(.pkl) + 리포트용 통계(meta.json) + 비교 결과
 ├── train_models.py           # 전처리 + 모델 2개 학습 + 저장
 ├── compare_models.py         # 온도 예측 모델 비교 (선형회귀·KNN·MLP 딥러닝·랜덤포레스트·단조 제약, MAE/RMSE/R²)
 ├── feature_experiment.py     # 입력 특성 추가 실험 (강우감지·시군·시간 특성)
+├── mlp_model.py              # MLP 추가 실험 (은닉층 크기 후보·한파 방향성), 비교표는 compare_models.py 기준
+├── impute_missing.py         # 결측치 대체 실험 (짧은 공백 보간·풍속 중앙값·타 지역 데이터 추가)
+├── preprocess_report.py      # 전처리 전·후 행·결측률 비교표 생성
+├── make_impute_report.py     # 결측치 대체 실험 1쪽 PDF 보고서 생성
 ├── notebook/01_데이터정리.ipynb        # 컬럼 의미·시간 간격·결측 확인 → 전처리 근거
 ├── notebook/02_ML모델비교.ipynb        # ML 모델 비교 + 그래프
 ├── notebook/03_전처리전후_모델비교.ipynb # 3종 CSV 전처리 전·후 공정 비교 및 그래프 생성
