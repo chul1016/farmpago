@@ -1,23 +1,18 @@
-# Farm'ACO(팜파고) - 딥러닝(MLP) 온실 내부 온도 예측 + 기존 모델과 같은 방식으로 평가
+# FarmPAGO(팜파고) - 딥러닝(MLP) 온실 내부 온도 예측 + 기존 모델과 같은 방식으로 평가
 #
 # 목적
 #   기존 머신러닝 모델(선형회귀·KNN·랜덤포레스트)과 "같은 입력, 같은 분할, 같은 평가 함수"로
-#   다층 퍼셉트론(MLP)을 학습·평가해서 비교표(model/compare_results.json)에 추가한다.
+#   다층 퍼셉트론(MLP)의 은닉층 크기와 한파 방향성을 더 자세히 실험한다.
+#   (공식 비교표의 MLP는 compare_models.py의 'MLP(딥러닝)' 한 줄 → 이 파일은 비교표를 바꾸지 않음)
 #
 # 입력 : 외부온도, 일사량, 풍속 + 작물 원-핫 (compare_models.make_xy 그대로 사용)
 # 출력 : 온실 내부 온도(℃)
 #
 # 실행 : python mlp_model.py        (약 5~10분)
-# 결과 : model/compare_results.json 에 "MLP" 항목 추가 (기존 항목은 그대로)
-#        model/compare_results.backup.json (추가 전 원본 백업)
-#        model/mlp_model.pkl (전체 데이터로 다시 학습한 MLP)
+# 결과 : model/mlp_model.pkl (전체 데이터로 다시 학습한 MLP)
 #        model/mlp_results.json (은닉층 후보 비교 + 한파 방향성 확인 결과)
-#
-# 주의 : compare_models.py를 다시 실행하면 compare_results.json을 새로 쓰므로 MLP 항목이 사라짐
-#        → 그 다음에 이 파일을 한 번 더 실행하면 다시 추가됨
 
 import json  # 결과 저장
-import shutil  # 비교표 백업
 import time  # 학습 시간 측정
 import numpy as np
 import pandas as pd
@@ -121,13 +116,10 @@ if __name__ == '__main__':
     print(f'  농가 단위 분할 R²={farm_score["r2"]}  MAE={farm_score["mae"]}℃')
     print(f'  농가 5겹 교차검증 R² 평균={cv_r2.mean():.3f} (±{cv_r2.std():.3f})')
 
-    # 6. 비교표에 MLP 추가 (기존 항목·best_model은 건드리지 않음)
-    shutil.copy(RESULTS_PATH, 'model/compare_results.backup.json')
+    # 6. 기존 비교표(compare_models.py 결과)와 나란히 출력만 함 (파일은 바꾸지 않음)
     with open(RESULTS_PATH, encoding='utf-8') as f:
         compare = json.load(f)
-    compare['results']['MLP'] = mlp_result
-    with open(RESULTS_PATH, 'w', encoding='utf-8') as f:
-        json.dump(compare, f, ensure_ascii=False, indent=2)
+    compare['results']['MLP(이 실험)'] = mlp_result
 
     table = pd.DataFrame({
         name: {'무작위 R²': r['random_split']['r2'], '농가단위 R²': r['farm_split']['r2'],
@@ -169,4 +161,4 @@ if __name__ == '__main__':
             'cold_check': {'crop': COLD_CROP, 'solar': COLD_SOLAR, 'wind': COLD_WIND,
                            'outside_temps': temps, 'predictions': curves},
         }, f, ensure_ascii=False, indent=2)
-    print('\n저장 완료: model/compare_results.json (MLP 추가), model/mlp_model.pkl, model/mlp_results.json')
+    print('\n저장 완료: model/mlp_model.pkl, model/mlp_results.json')

@@ -87,20 +87,6 @@
       },
       "farm_cv5_r2_mean": 0.793,
       "farm_cv5_r2_std": 0.031
-    },
-    "MLP": {
-      "random_split": {
-        "r2": 0.841,
-        "mae": 1.85,
-        "seconds": 21.0
-      },
-      "farm_split": {
-        "r2": 0.776,
-        "mae": 1.87,
-        "seconds": 18.5
-      },
-      "farm_cv5_r2_mean": 0.781,
-      "farm_cv5_r2_std": 0.074
     }
   },
   "best_model": "랜덤포레스트(단조 제약)"

@@ -3,7 +3,7 @@ import streamlit as st
 import plotly.graph_objects as go
 
 from tools import CROPS
-from ui_common import M, html, load_compare, load_samples
+from ui_common import M, html, load_samples
 
 # ── 히어로: 왼쪽 제목 / 오른쪽 설명 + 시작 버튼
 left, right = st.columns([1.15, 1], gap='large', vertical_alignment='bottom')
@@ -66,45 +66,9 @@ html('<div class="band"><div class="kicker">How it works</div>',
      '<div class="flow"><div class="num">01</div><h4>실측 데이터</h4>',
      '<p>경기도 스마트팜 농가 수집 데이터(공공데이터포털)를 정제해 외부 날씨와 온실 내부 온도의 관계를 학습합니다.</p></div>',
      '<div class="flow"><div class="num">02</div><h4>예측 모델</h4>',
-     '<p>선형회귀·KNN·MLP(딥러닝)·랜덤포레스트를 같은 조건으로 비교해 모델을 고르고, IsolationForest로 이상 환경을 찾습니다.</p></div>',
+     '<p>머신러닝 3종(선형회귀·KNN·랜덤포레스트)과 딥러닝(MLP)을 같은 조건으로 비교해 모델을 고르고, IsolationForest로 이상 환경을 찾습니다.</p></div>',
      '<div class="flow"><div class="num">03</div><h4>AI 에이전트</h4>',
      '<p>OpenAI Function Calling으로 예측 모델을 도구처럼 호출하고, 웹 검색과 농진청 재배 매뉴얼 검색을 함께 활용합니다.</p></div>',
      '<div class="flow"><div class="num">04</div><h4>맞춤 리포트</h4>',
      '<p>예측 온도, 위험 등급, 온실 유형, 대응 방법을 한 장의 리포트로 정리합니다.</p></div>',
      '</div></div>')
-
-# ── 모델 성능 검증 비교표 (compare_models.py 결과)
-comp = load_compare()
-if comp and comp.get('results'):
-    best_name = comp.get('best_model', '')
-    rows_html = []
-    for name, r in comp['results'].items():
-        fs = r['farm_split']
-        is_best = (name == best_name)
-        tag = '<span class="tag">서비스 사용</span>' if is_best else ''
-        rmse_val = f"{fs['rmse']:.2f}℃" if 'rmse' in fs else '-'
-        rows_html.append(
-            f'<tr class="{"best" if is_best else ""}">'
-            f'<td class="model">{name}{tag}</td>'
-            f'<td>{fs["r2"]:.3f}</td>'
-            f'<td>{fs["mae"]:.2f}℃</td>'
-            f'<td>{rmse_val}</td>'
-            f'<td>{r["farm_cv5_r2_mean"]:.3f} ± {r["farm_cv5_r2_std"]:.3f}</td>'
-            f'</tr>'
-        )
-    html(
-        '<div class="section">',
-        '<div class="sec-head">',
-        '<div><div class="kicker">Validation</div><h2 class="sec-title">처음 보는 농가 기준 모델 성능 비교</h2></div>',
-        '<p class="sec-text">시계열 누수를 막기 위해 학습에 쓰지 않은 농가로 평가하고, '
-        '<b>선형회귀·KNN·MLP(딥러닝)·랜덤포레스트</b>를 농가 단위 5겹 교차검증으로 비교해 최종 모델을 선정했습니다.</p>',
-        '</div>',
-        '<table class="perf"><thead><tr>'
-        '<th>모델</th><th>농가 단위 R²</th><th>MAE</th><th>RMSE</th><th>농가 5겹 교차검증 R²</th>'
-        '</tr></thead><tbody>',
-        *rows_html,
-        '</tbody></table>',
-        f'<div class="note">평가 데이터: {comp["rows"]:,}행 · 전체 {comp["farms"]}곳 중 미학습 농가 {comp["test_farms"]}곳 기준 '
-        '(최종 모델은 5겹 교차검증 최고·최소 편차 및 한파 역전 방지를 위해 단조 제약 랜덤포레스트 채택)</div>',
-        '</div>',
-    )
