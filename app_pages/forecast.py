@@ -3,7 +3,10 @@ import json
 import streamlit as st
 
 from tools import CROPS
-from ui_common import (HAS_KEY, SKY_SOLAR, page_header, desc, step_bar, build_report, render_report, make_persona)
+from ui_common import (has_valid_api_key, has_valid_vector_store, SKY_SOLAR, page_header, desc, step_bar, build_report, render_report, make_persona)
+
+HAS_KEY = has_valid_api_key()
+HAS_VS = has_valid_vector_store()
 
 page_header('Forecast', '온실 예보',
             '내일 날씨를 넣으면 새벽과 한낮의 온실 내부 온도, 위험 등급, 대응 방법을 알려 드립니다.')
@@ -38,6 +41,7 @@ if st.session_state.step == 1:
                 if st.button('분석하기', type='primary', width='stretch', key='manual_go'):
                     st.session_state.step = 2
                     st.session_state.mode = 'manual'
+                    st.session_state.manual_guidance = None
                     st.session_state.params = dict(crop=crop, t_min=t_min, t_max=t_max, solar_day=solar,
                                                    wind=wind, humidity=hum, co2=co2)
                     st.rerun()
@@ -51,6 +55,7 @@ if st.session_state.step == 1:
                              disabled=not HAS_KEY, key='ai_go'):
                     st.session_state.step = 2
                     st.session_state.mode = 'ai'
+                    st.session_state.manual_guidance = None
                     st.session_state.params = dict(region=region, crop=crop_ai)
                     st.rerun()
     with info_col:
@@ -77,7 +82,13 @@ elif st.session_state.step == 2:
                 st.error(f'AI 호출 중 오류가 발생했어요: {e}')
                 st.session_state.step = 1
                 st.stop()
-            preds = [log for log in out['tool_logs'] if log['name'] == 'predict_inside_temp']
+            preds = [
+                log for log in out['tool_logs']
+                if log.get('name') == 'predict_inside_temp'
+                and isinstance(log.get('args'), dict)
+                and {'outside_temp', 'solar_radiation', 'wind_speed'}.issubset(log['args'])
+                and 'error' not in (log.get('result') or {})
+            ]
             if len(preds) >= 2:
                 preds.sort(key=lambda l: l['args']['solar_radiation'])
                 n_args, d_args = preds[0]['args'], preds[-1]['args']
@@ -107,16 +118,55 @@ else:
     if st.session_state.report:
         cases = render_report(st.session_state.report)
 
-        # ── 리포트 PDF 저장 (누르면 바로 다운로드)
-        from pdf_report import make_pdf
-        source = '직접 입력' if st.session_state.mode == 'manual' else 'AI 웹 검색 (확인 필요)'
-        pdf = make_pdf(st.session_state.report, cases, make_persona(st.session_state.report), source,
-                       agent_text=out['text'] if out else None)
+        # ── 위험 상황별 농진청 재배 매뉴얼 대응 안내 연결 (file_search)
+        from agent import build_risk_manual_prompt, run_agent
+        rep = st.session_state.report
+        risk_q = build_risk_manual_prompt(rep)
         with st.container(border=True):
-            st.markdown('##### 리포트를 PDF로 저장하시겠습니까?')
-            st.caption('입력 날씨와 출처, 예측 범위, 실제 농가 기록, 할 일, 한계와 데이터 출처가 A4로 정리됩니다.')
-            st.download_button('PDF로 저장', data=pdf, file_name=f"Farmaco_예보리포트_{st.session_state.report['crop']}.pdf",
-                               mime='application/pdf', type='primary', icon=':material/download:', key='pdf_save')
+            st.markdown('##### 위험 상황별 농진청 매뉴얼 대응 안내 :green-badge[file_search RAG]')
+            st.caption(
+                f"새벽 **{rep['night']['level']}**({rep['night']['predicted_inside_temp']}℃) · "
+                f"한낮 **{rep['day']['level']}**({rep['day']['predicted_inside_temp']}℃) 기준 "
+                f"농촌진흥청 공식 {rep['crop']} 재배 매뉴얼에서 적정 온도·즉시 조치를 찾아 안내합니다."
+            )
+            b1, b2 = st.columns(2)
+            if b1.button('농진청 매뉴얼 대응 보기', type='primary', width='stretch',
+                         disabled=not (HAS_KEY and HAS_VS), key='risk_manual_btn'):
+                with st.spinner('농촌진흥청 재배 매뉴얼에서 위험 상황별 대응 방안을 찾고 있어요...'):
+                    st.session_state.manual_guidance = run_agent(risk_q, max_rounds=3)
+            if b2.button('AI 상담에서 이어서 질문하기', width='stretch',
+                         disabled=not HAS_KEY, key='risk_to_chat_btn'):
+                st.session_state.pending_q = risk_q
+                st.switch_page('app_pages/chat.py')
+            if not HAS_KEY:
+                st.caption('.env에 OPENAI_API_KEY와 VECTOR_STORE_ID를 설정하면 매뉴얼 기반 대응 안내를 바로 볼 수 있어요.')
+            elif not HAS_VS:
+                st.caption('build_vector_store.py 실행 후 VECTOR_STORE_ID를 .env에 등록하면 매뉴얼 검색이 활성화됩니다.')
+
+            mg = st.session_state.get('manual_guidance')
+            if mg:
+                st.markdown('---')
+                st.markdown(mg['text'])
+                if mg.get('sources'):
+                    st.caption('매뉴얼 출처: ' + ' · '.join(
+                        f"[{s['title'] or s['url']}]({s['url']})" if s['url'] else s['title']
+                        for s in mg['sources']
+                    ))
+
+        # ── 리포트 PDF 저장 (누르면 바로 다운로드; 패키지/폰트 환경 문제 시에도 화면 유지)
+        source = '직접 입력' if st.session_state.mode == 'manual' else 'AI 웹 검색 (확인 필요)'
+        pdf_comment = (out['text'] if out else None) or (st.session_state.get('manual_guidance') or {}).get('text')
+        try:
+            from pdf_report import make_pdf
+            pdf = make_pdf(st.session_state.report, cases, make_persona(st.session_state.report), source,
+                           agent_text=pdf_comment)
+            with st.container(border=True):
+                st.markdown('##### 리포트를 PDF로 저장하시겠습니까?')
+                st.caption('입력 날씨와 출처, 예측 범위, 실제 농가 기록, 할 일, 한계와 데이터 출처가 A4로 정리됩니다.')
+                st.download_button('PDF로 저장', data=pdf, file_name=f"FarmPAGO_예보리포트_{st.session_state.report['crop']}.pdf",
+                                   mime='application/pdf', type='primary', icon=':material/download:', key='pdf_save')
+        except Exception as e:
+            st.info(f'PDF 저장 기능을 준비할 수 없습니다. (`pip install reportlab` 확인 필요 · {type(e).__name__})')
     elif out:
         st.info('AI가 예측 도구를 두 번 호출하지 않았거나 예보 숫자가 허용 범위 밖이라 차트는 생략했어요. '
                 '위 코멘트를 참고해 주세요.')

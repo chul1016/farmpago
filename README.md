@@ -1,4 +1,4 @@
-# Farm'ACO (팜파고)
+# FarmPAGO (팜파고)
 **AI 기반 경기도 스마트팜 재배 환경 예측 및 이상 징후 조기 탐지 시스템**
 
 경기도 스마트팜 농가(오이·토마토 53곳, 그중 외부 기상 센서가 있는 36곳으로 온도 모델 학습)의 실측 센서 데이터로 학습한 머신러닝 모델을, OpenAI 에이전트가 Function Calling으로 호출합니다.
@@ -8,22 +8,26 @@
 farmaco/
 ├── data/smartfarm.csv        # 원본: 경기도_스마트팜 농가 수집 데이터 (공공데이터포털)
 ├── data/sample_series.csv    # 모니터링 재생용 실제 농가 7일 기록 (train_models.py가 생성)
-├── docs/                     # file_search용 농촌진흥청 재배 매뉴얼 PDF 2종 (토마토·오이)
+├── data/diag_extra.csv       # 딸기·파프리카 이상 환경 진단 검증용 데이터
+├── docs/                     # file_search용 농촌진흥청 재배 매뉴얼 PDF 4종 (토마토·오이·딸기·파프리카)
 ├── model/                    # 학습된 모델(.pkl) + 리포트용 통계(meta.json) + 비교 결과
 ├── train_models.py           # 전처리 + 모델 2개 학습 + 저장
-├── compare_models.py         # 온도 예측 모델 비교 (선형회귀·KNN·랜덤포레스트·단조 제약)
+├── compare_models.py         # 온도 예측 모델 비교 (선형회귀·KNN·MLP 딥러닝·랜덤포레스트·단조 제약, MAE/RMSE/R²)
 ├── feature_experiment.py     # 입력 특성 추가 실험 (강우감지·시군·시간 특성)
-├── notebook/01_데이터정리.ipynb  # 컬럼 의미·시간 간격·결측 확인 → 전처리 근거
-├── notebook/02_ML모델비교.ipynb  # ML 3종 비교 + 그래프
+├── notebook/01_데이터정리.ipynb        # 컬럼 의미·시간 간격·결측 확인 → 전처리 근거
+├── notebook/02_ML모델비교.ipynb        # ML 모델 비교 + 그래프
+├── notebook/03_전처리전후_모델비교.ipynb # 3종 CSV 전처리 전·후 공정 비교 및 그래프 생성
 ├── tools.py                  # ML 커스텀 툴 + JSON Schema
 ├── agent.py                  # Responses API Function Calling 루프 (web_search, file_search)
 ├── build_vector_store.py     # 재배 매뉴얼 → 벡터스토어 생성
-├── tests/test_agent_tools.py # 에이전트·커스텀 툴·file_search 10종 자동 검증 테스트
-├── report/                   # 기술 정리 PDF
+├── test_api.py               # OpenAI Responses API 단독 연결 테스트
+├── tests/test_agent_tools.py # 에이전트·커스텀 툴·file_search·PDF·모델 비교 13종 자동 검증 테스트
+├── report/                   # 기술 정리 PDF + 전처리 전·후 비교 그래프(figures/)
+├── pdf_report.py             # 예보 리포트 A4 PDF 생성 (reportlab + matplotlib)
 ├── app.py                    # Streamlit 진입 파일 (상단 메뉴 · 공통 스타일 · 푸터)
-├── ui_common.py              # 화면 공통 함수 (리포트 차트, 헬퍼)
-├── app_pages/                # 페이지: home(홈) · forecast(온실 예보) · monitor(실측 모니터링) · chat(AI 상담)
-└── assets/logo.svg          # 로고 (누르면 홈으로 이동)
+├── ui_common.py              # 화면 공통 함수 (리포트 차트, 모델 비교 로드, 헬퍼)
+├── app_pages/                # 페이지: home(홈) · forecast(온실 예보) · monitor(실측 기록) · chat(AI 상담)
+└── assets/logo.svg           # 로고 (누르면 홈으로 이동)
 ```
 
 ## 실행 순서
@@ -41,20 +45,22 @@ API 키가 없어도 **직접 입력 예보, 리포트, 실제 농가 모니터�
 |---|---|
 | OpenAI API | `agent.py` `client.responses.create()` |
 | web_search | `agent.py` `get_tools()` → 내일 날씨 예보 검색 |
-| file_search | `agent.py` `get_tools()` + `build_vector_store.py` → `docs/` 농촌진흥청 농업기술길잡이 토마토·오이 PDF 2종 포함 |
+| file_search | `agent.py` `get_tools()` + `build_vector_store.py` + `app_pages/forecast.py` → `docs/` 농촌진흥청 농업기술길잡이 4종(토마토·오이·딸기·파프리카) 및 위험 상황별 매뉴얼 대응 연결 |
 | ML 모델 커스텀 툴 | `tools.py` `predict_inside_temp`(RandomForest 회귀), `detect_anomaly`(IsolationForest) |
 | Streamlit UI | `app.py` 상단 메뉴 + `app_pages/` 홈 · 온실 예보 · 실측 모니터링 · AI 상담 |
 
 ## 모델 성능
 `python compare_models.py` → `model/compare_results.json` (온도 예측용 175,237행 · 농가 36곳, 평가 농가 9곳)
 
-| 모델 | 무작위 분할 R² | 농가 단위 R² | 농가 단위 MAE | 농가 5겹 교차검증 R² |
-|---|---|---|---|---|
-| 선형회귀 (기준선) | 0.756 | 0.719 | 2.28℃ | 0.732 ± 0.051 |
-| KNN (k=10, 스케일링) | 0.839 | 0.763 | 1.96℃ | 0.776 ± 0.041 |
-| 랜덤포레스트 | 0.860 | 0.766 | 1.90℃ | 0.790 ± 0.041 |
-| **랜덤포레스트 + 단조 제약 (서비스 사용)** | 0.830 | 0.758 | 1.95℃ | **0.793 ± 0.031** |
+| 모델 | 무작위 분할 R² | 농가 단위 R² | 농가 단위 MAE | 농가 단위 RMSE | 농가 5겹 교차검증 R² |
+|---|---|---|---|---|---|
+| 선형회귀 (기준선) | 0.756 | 0.719 | 2.28℃ | 3.08℃ | 0.732 ± 0.051 |
+| KNN (k=10, 스케일링) | 0.839 | 0.763 | 1.96℃ | 2.82℃ | 0.776 ± 0.041 |
+| MLP (딥러닝, 64-32, 스케일링) | 0.840 | 0.775 | 1.88℃ | 2.75℃ | 0.789 ± 0.060 |
+| 랜덤포레스트 | 0.860 | 0.766 | 1.90℃ | 2.81℃ | 0.790 ± 0.041 |
+| **랜덤포레스트 + 단조 제약 (서비스 사용)** | 0.830 | 0.758 | 1.95℃ | 2.86℃ | **0.793 ± 0.031** |
 
+- 최종 선정 근거: 딥러닝(MLP) 포함 5종 비교 결과, **랜덤포레스트 + 단조 제약**이 농가 5겹 교차검증 평균 R² 최고(`0.793`)·편차 최소(`±0.031`)이며 한파 역전 방지(`monotonic_cst`) 및 워터폴 기여도 분해(설명 가능성)를 함께 충족
 - 단조 제약: 외부온도가 오르면 예측 내부온도가 내려가지 않도록 강제 (`monotonic_cst`, 외부온도에만 적용)
 - 이상 탐지: 작물별 IsolationForest (contamination 5%)
 

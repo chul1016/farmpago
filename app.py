@@ -1,5 +1,5 @@
 """
-Farm'ACO(팜파고) - Streamlit 웹 앱 (진입 파일)
+FarmPAGO(팜파고) - Streamlit 웹 앱 (진입 파일)
 실행: streamlit run app.py
 
 구성: 상단 메뉴(st.navigation)로 4개 페이지를 오감. 로고를 누르면 홈으로 돌아감.
@@ -11,7 +11,7 @@ Farm'ACO(팜파고) - Streamlit 웹 앱 (진입 파일)
 """
 import streamlit as st
 
-st.set_page_config(page_title="Farm'ACO | AI 온실 예보", page_icon=':material/eco:', layout='wide')
+st.set_page_config(page_title="FarmPAGO | AI 온실 예보", page_icon=':material/eco:', layout='wide')
 st.logo('assets/logo.svg', size='large')
 
 # ─────────────────────────────────────────
@@ -141,6 +141,6 @@ page.run()
 
 # ── 푸터 (모든 페이지 공통)
 st.markdown(
-    '<div class="footer"><span><b>Farm&#39;ACO</b> · AI 기반 경기도 스마트팜 재배 환경 예측 및 이상 징후 조기 탐지 시스템</span>'
+    '<div class="footer"><span><b>FarmPAGO</b> · AI 기반 경기도 스마트팜 재배 환경 예측 및 이상 징후 조기 탐지 시스템</span>'
     '<span>데이터: 경기도 스마트팜 농가 수집 데이터(공공데이터포털) · © 2026 발전하조</span></div>',
     unsafe_allow_html=True)

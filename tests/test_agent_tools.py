@@ -28,7 +28,7 @@ import tools
 
 def run_tests() -> None:
     print("============================================================")
-    print("  FarmPAGO(팜파고) 최신 규격 · 보안 · 에이전트 10종 자동 검증")
+    print("  FarmPAGO(팜파고) 최신 규격 · 보안 · 모델 · 매뉴얼 13종 자동 검증")
     print("============================================================")
 
     # 1. predict_inside_temp 정상 예측 + 밤전용 기준(reference_basis) + 혹한 caution + 트리 기여도 합계
@@ -87,28 +87,37 @@ def run_tests() -> None:
     assert "error" in bad_json and "error" in bad_name
     print("[PASS 05] run_tool 정상 실행 및 잘못된 JSON/미등록 툴 예외 방어 통과")
 
-    # 6. docs/ 농촌진흥청 공식 재배 매뉴얼 원본 PDF 2종 자동 수집 및 PDF 헤더 검증
+    # 6. docs/ 농촌진흥청 공식 재배 매뉴얼 원본 PDF 4종(토마토·오이·딸기·파프리카) 자동 수집 및 PDF 헤더 검증
     manuals = build_vector_store.collect_manual_files()
     names = [p.name for p in manuals]
-    assert "농업기술길잡이106_토마토.pdf" in names and "농업기술길잡이107_오이.pdf" in names
+    expected_manuals = {
+        "농업기술길잡이040_딸기.pdf",
+        "농업기술길잡이106_토마토.pdf",
+        "농업기술길잡이107_오이.pdf",
+        "농업기술길잡이124_파프리카.pdf",
+    }
+    assert expected_manuals.issubset(set(names)), f"매뉴얼 누락: {expected_manuals - set(names)}"
     assert all(p.suffix.lower() == ".pdf" and p.read_bytes()[:4] == b"%PDF" for p in manuals)
     print(f"[PASS 06] docs/ 농촌진흥청 공식 원본 PDF {len(names)}종 수집 및 헤더(%PDF) 검증 통과 -> {names}")
 
-    # 7. agent.run_agent API 키 미설정 시 안전 폴백 & app_pages 반환 키 호환
-    with patch.object(agent, "_get_runtime_env", return_value=("", "gpt-4o-mini", "")):
-        no_key_res = agent.run_agent("평택 오이 온실 괜찮아?")
-    assert {"text", "response_id", "tool_logs", "sources"} == set(no_key_res.keys())
-    assert "OPENAI_API_KEY" in no_key_res["text"]
-    print("[PASS 07] agent.run_agent API 키 미설정 안전 폴백 & 반환 키 통과")
+    # 7. agent.run_agent API 키 미설정/자리표시자 시 안전 폴백 & app_pages 반환 키 호환
+    for fake_key in ("", "sk-your-placeholder", "sk-여기에_키_입력"):
+        with patch.object(agent, "_get_runtime_env", return_value=(fake_key, "gpt-4o-mini", "")):
+            no_key_res = agent.run_agent("평택 오이 온실 괜찮아?")
+        assert {"text", "response_id", "tool_logs", "sources"} == set(no_key_res.keys())
+        assert "OPENAI_API_KEY" in no_key_res["text"]
+    print("[PASS 07] agent.run_agent API 키 미설정·자리표시자 안전 폴백 & 반환 키 통과")
 
-    # 8. agent.run_agent max_rounds 초과 시 강제 요약 생성 & tool_logs 키(name/args/result) 호환
+    # 8. agent.run_agent max_rounds 초과 시 원래 질문 포함 강제 요약 & tool_logs 키(name/args/result) 호환
     class LoopResponses:
         def __init__(self):
             self.n = 0
+            self.summary_input = ""
 
         def create(self, **kwargs):
             self.n += 1
             if kwargs.get("tools") == []:
+                self.summary_input = kwargs.get("input", "")
                 return SimpleNamespace(id="resp_summary", output=[], output_text="도구 상한 도달 요약 답변")
             call = SimpleNamespace(
                 type="function_call",
@@ -118,14 +127,16 @@ def run_tests() -> None:
             )
             return SimpleNamespace(id=f"resp_{self.n}", output=[call], output_text="")
 
-    fake_client = SimpleNamespace(responses=LoopResponses())
+    loop_responses = LoopResponses()
+    fake_client = SimpleNamespace(responses=loop_responses)
     with patch.object(agent, "_get_runtime_env", return_value=("sk-test-fake", "gpt-4o-mini", "")), \
          patch.object(agent, "OpenAI", return_value=fake_client):
         loop_res = agent.run_agent("무한 호출 테스트", max_rounds=2)
     assert len(loop_res["tool_logs"]) == 2
     assert {"name", "args", "result"} == set(loop_res["tool_logs"][0].keys())
     assert loop_res["text"] == "도구 상한 도달 요약 답변"
-    print("[PASS 08] agent.run_agent max_rounds 초과 강제 요약 & tool_logs(name/args/result) 호환 통과")
+    assert "무한 호출 테스트" in loop_responses.summary_input
+    print("[PASS 08] agent.run_agent max_rounds 초과 원래 질문 포함 강제 요약 & tool_logs 호환 통과")
 
     # 9. agent.run_agent OpenAI API 오류 발생 시 크래시 방지 폴백
     class FailingResponses:
@@ -143,6 +154,7 @@ def run_tests() -> None:
         "app.py",
         "ui_common.py",
         "pdf_report.py",
+        "test_api.py",
         "app_pages/home.py",
         "app_pages/forecast.py",
         "app_pages/monitor.py",
@@ -153,8 +165,35 @@ def run_tests() -> None:
     assert hasattr(agent, "run_agent") and hasattr(agent, "get_tools")
     print("[PASS 10] 팀 최신 멀티페이지(app.py·ui_common·app_pages·pdf_report) 문법 및 인터페이스 100% 호환 확인")
 
+    # 11. 리포트 생성(ui_common.build_report, similar_cases) + PDF 출력(pdf_report.make_pdf) 실동작 검증
+    import pdf_report
+    import ui_common
+
+    rep = ui_common.build_report("오이", -5, 6, 600, 1.5, humidity=80, co2=500)
+    assert rep is not None and "night" in rep and "day" in rep and rep["anomaly"] is not None
+    cases = {
+        "night": ui_common.similar_cases("오이", -5, 0),
+        "day": ui_common.similar_cases("오이", 6, 600),
+    }
+    pdf_bytes = pdf_report.make_pdf(rep, cases, ui_common.make_persona(rep), "직접 입력", "**검증** 코멘트")
+    assert len(pdf_bytes) > 1000 and pdf_bytes[:4] == b"%PDF"
+    print(f"[PASS 11] ui_common 리포트 + pdf_report PDF 생성 실동작 통과 ({len(pdf_bytes):,} bytes)")
+
+    # 12. 모델 성능 비교 결과(compare_results.json) MLP(딥러닝) & RMSE 지표 포함 검증
+    comp = ui_common.load_compare()
+    assert comp is not None and "MLP(딥러닝)" in comp["results"]
+    for m_name, m_res in comp["results"].items():
+        assert "rmse" in m_res["random_split"] and "rmse" in m_res["farm_split"], f"RMSE 누락: {m_name}"
+    assert comp["best_model"] == "랜덤포레스트(단조 제약)"
+    print(f"[PASS 12] compare_results.json 모델 {len(comp['results'])}종(MLP 포함) & MAE/RMSE/R² 지표 검증 통과")
+
+    # 13. 위험 상황별 매뉴얼 대응 질문 생성(agent.build_risk_manual_prompt) 검증
+    risk_prompt = agent.build_risk_manual_prompt(rep)
+    assert "오이" in risk_prompt and rep["night"]["level"] in risk_prompt and "file_search" in risk_prompt
+    print("[PASS 13] 위험 상황별 농진청 매뉴얼 대응 질문 생성(build_risk_manual_prompt) 통과")
+
     print("============================================================")
-    print("  ✅ ALL 10 TESTS PASSED! (upstream/main 최신 버전 호환 완료)")
+    print("  ✅ ALL 13 TESTS PASSED! (FarmPAGO 최신 버전 호환 완료)")
     print("============================================================")
 
 

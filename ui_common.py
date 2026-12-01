@@ -1,9 +1,10 @@
 """
-Farm'ACO(팜파고) - 화면 공통 모듈
+FarmPAGO(팜파고) - 화면 공통 모듈
 여러 페이지(app_pages/)가 함께 쓰는 상수·헬퍼·리포트 그리기 함수
 """
 import os
 import json
+from pathlib import Path
 import pandas as pd
 import streamlit as st
 import plotly.graph_objects as go
@@ -11,17 +12,34 @@ from dotenv import load_dotenv
 
 from tools import predict_inside_temp, detect_anomaly, META, CROPS
 
-load_dotenv()
-HAS_KEY = bool(os.getenv('OPENAI_API_KEY'))
+PROJECT_ROOT = Path(__file__).resolve().parent
+PLACEHOLDER_API_PREFIXES = ('sk-your-', 'sk-여기에')
+
+
+def has_valid_api_key():
+    """최신 .env 기준 유효한 OpenAI API 키 설정 여부 확인 (자리표시자 제외)."""
+    load_dotenv(PROJECT_ROOT / '.env', override=True)
+    key = os.getenv('OPENAI_API_KEY', '').strip()
+    return bool(key) and not key.startswith(PLACEHOLDER_API_PREFIXES)
+
+
+def has_valid_vector_store():
+    """최신 .env 기준 유효한 VECTOR_STORE_ID 설정 여부 확인."""
+    load_dotenv(PROJECT_ROOT / '.env', override=True)
+    vs_id = os.getenv('VECTOR_STORE_ID', '').strip()
+    return bool(vs_id) and not vs_id.startswith('vs_your-')
+
+
+HAS_KEY = has_valid_api_key()
 M = META['metrics']
 
 # Plotly 차트: 밝은 배경용 템플릿 + 투명 배경 + Pretendard (모든 차트에 한 번에 적용)
 import plotly.io as pio
-pio.templates['farmaco'] = go.layout.Template(pio.templates['plotly_white'])
-pio.templates['farmaco'].layout.update(paper_bgcolor='rgba(0,0,0,0)', plot_bgcolor='rgba(0,0,0,0)',
+pio.templates['farmpago'] = go.layout.Template(pio.templates['plotly_white'])
+pio.templates['farmpago'].layout.update(paper_bgcolor='rgba(0,0,0,0)', plot_bgcolor='rgba(0,0,0,0)',
                                        polar_bgcolor='rgba(0,0,0,0)',
                                        font=dict(family="'Pretendard Variable', Pretendard, 'Malgun Gothic', sans-serif", color='#3a3c37'))
-pio.templates.default = 'farmaco'
+pio.templates.default = 'farmpago'
 
 SKY_SOLAR = {'맑음': 600, '구름많음': 300, '흐림·비': 150}
 COLORS = {'정상': '#1f4d2b', '주의(저온)': '#3b6ea5', '위험(저온)': '#1d4e89',
@@ -45,7 +63,7 @@ def desc(text):
 
 @st.cache_data
 def load_samples():
-    return pd.read_csv('data/sample_series.csv', encoding='utf-8-sig')
+    return pd.read_csv(PROJECT_ROOT / 'data' / 'sample_series.csv', encoding='utf-8-sig')
 
 
 # ─────────────────────────────────────────
@@ -79,7 +97,7 @@ def make_persona(report):
 @st.cache_data
 def load_records():
     """실측 근거용 원본 기록 (온도 예측 학습에 쓴 것과 같은 전처리)"""
-    df = pd.read_csv('data/smartfarm.csv', encoding='cp949',
+    df = pd.read_csv(PROJECT_ROOT / 'data' / 'smartfarm.csv', encoding='cp949',
                      usecols=['시군', '품목', '정제_여부', '농가_ID', '정제_값', '일사량_외부', '온도_내부'])
     df = df.rename(columns={'정제_값': '외부온도'})
     df = df[(df['정제_여부'] != 4) & df['품목'].isin(CROPS)]
@@ -214,7 +232,8 @@ def page_header(kicker, title, text):
 @st.cache_data
 def load_compare():
     """compare_models.py 실행 결과 (처음 보는 농가 기준 모델 비교표)"""
-    if os.path.exists('model/compare_results.json'):
-        with open('model/compare_results.json', encoding='utf-8') as f:
+    path = PROJECT_ROOT / 'model' / 'compare_results.json'
+    if path.exists():
+        with open(path, encoding='utf-8') as f:
             return json.load(f)
     return None

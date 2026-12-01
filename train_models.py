@@ -1,5 +1,5 @@
 """
-Farm'ACO(팜파고) - 데이터 전처리 + 모델 학습 스크립트
+FarmPAGO(팜파고) - 데이터 전처리 + 모델 학습 스크립트
 실행: python train_models.py
 결과: model/temp_model.pkl, model/anomaly_models.pkl, model/meta.json, data/sample_series.csv
 """
