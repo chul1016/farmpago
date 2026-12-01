@@ -88,12 +88,23 @@ elif st.session_state.step == 2:
                 and isinstance(log.get('args'), dict)
                 and {'outside_temp', 'solar_radiation', 'wind_speed'}.issubset(log['args'])
                 and 'error' not in (log.get('result') or {})
+                and log['args'].get('crop') == p['crop']
             ]
             if len(preds) >= 2:
-                preds.sort(key=lambda l: l['args']['solar_radiation'])
-                n_args, d_args = preds[0]['args'], preds[-1]['args']
-                st.session_state.report = build_report(p['crop'], n_args['outside_temp'], d_args['outside_temp'],
-                                                       d_args['solar_radiation'], d_args['wind_speed'])
+                preds.sort(key=lambda l: (l['args']['solar_radiation'], l['args']['outside_temp']))
+                n_log, d_log = preds[0], preds[-1]
+                n_args, d_args = n_log['args'], d_log['args']
+                st.session_state.report = build_report(
+                    p['crop'],
+                    n_args['outside_temp'],
+                    d_args['outside_temp'],
+                    d_args['solar_radiation'],
+                    d_args['wind_speed'],
+                    solar_night=n_args['solar_radiation'],
+                    wind_night=n_args['wind_speed'],
+                    night_result=n_log['result'],
+                    day_result=d_log['result'],
+                )
             else:
                 st.session_state.report = None
             st.session_state.agent_out = out
